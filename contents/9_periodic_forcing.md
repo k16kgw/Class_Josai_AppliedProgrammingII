@@ -3,6 +3,9 @@ downloads:
   - file: ../data/visitors_monthly.csv
     filename: visitors_monthly.csv
     title: 訪日外客数の月次データ（CSV）
+  - file: ../data/periodic_response_practice.csv
+    filename: periodic_response_practice.csv
+    title: 緩和係数の推定用人工データ（CSV）
 ---
 
 # 第9回　観光・電力需要と周期的外力
@@ -14,7 +17,7 @@ downloads:
 3. <span style="color:red">数理モデルの構築</span>
 4. <span style="color:red">数値シミュレーション</span>
 5. データとの比較
-6. パラメタ推定
+6. <span style="color:red">パラメタ推定</span>
 7. モデルの検証と改善
 
 - **第8回**：観測した降水量を入力として，集水域の貯留とダムへの流入量を計算した．
@@ -22,15 +25,15 @@ downloads:
 
 ### 到達目標
 
-今回は**時間で変わる入力を正弦関数で表すこと**と，**入力と応答の振幅・山の時刻の違い**を扱う．
+今回は**時間で変わる入力を正弦関数で表すこと**と，**入力と応答の振幅・山の時刻の違い**を扱い，応答のデータから緩和係数を推定する．
 
 - **周期関数**：振幅・周期・位相を変えたときの，グラフの変化を説明できる．
 - **データとの対応**：トレンドと年周期を組み合わせ，同じ期間の訪日外客数に当てはめて残差を求められる．
-- **微分方程式の応答**：周期入力と状態変数を区別し，緩和係数を変えた計算結果を比較できる．
+- **微分方程式の応答と推定**：周期入力と状態変数を区別し，応答のデータから緩和係数を推定できる．
 
 <!--
-105分の目安：準備とデータの確認15分，周期関数と演習1に20分，最小二乗法・周期成分の抽出と演習2に25分，周期入力への応答と演習3に30分，まとめと課題の説明5分，操作・質問の予備10分．
-授業中は2012〜2019年の同じデータで完結する．別期間への適用，電力データの取得，半年周期の追加は本文の実習に含めない．
+105分の目安：準備とデータの確認10分，周期関数と演習1に20分，最小二乗法・周期成分の抽出と演習2・3に25分，周期入力への応答と演習4に25分，緩和係数の推定手順10分，まとめと課題の説明5分，操作・質問の予備10分．
+緩和係数の推定手順は本文の計算済み応答で説明し，配布した人工観測データでの推定は課題2で行う．別期間への適用，電力データの取得，半年周期の追加は本文の実習に含めない．
 -->
 
 ## 準備
@@ -50,7 +53,8 @@ cd ~/applied_programming_ii/09
 ```text
 applied_programming_ii/
 ├── data/
-│   └── visitors_monthly.csv
+│   ├── visitors_monthly.csv
+│   └── periodic_response_practice.csv
 └── 09/
     ├── README.md
     ├── notebooks/
@@ -59,7 +63,7 @@ applied_programming_ii/
         └── figures/
 ```
 
-2. 講義タイトル右上のダウンロードボタンから`visitors_monthly.csv`を取得し，共通の`data`フォルダに保存せよ．出典は[授業用データ一覧](../data/README.md)を参照せよ．
+2. 講義タイトル右上のダウンロードボタンから`visitors_monthly.csv`と`periodic_response_practice.csv`を取得し，共通の`data`フォルダに保存せよ．前者は訪日外客数の実測データ，後者は課題2で使う人工観測データである．出典と作成条件は[授業用データ一覧](../data/README.md)を参照せよ．
 3. `~/applied_programming_ii/09/notebooks/`にPythonのNotebookを新規作成し，ファイル名を`periodic_forcing.ipynb`として保存せよ．以降のコードはこのNotebookに入力せよ．
 4. `09`フォルダに`README.md`を作成し，次の解答欄を記入せよ．
 
@@ -69,15 +73,19 @@ applied_programming_ii/
 - 氏名：
 - 学籍番号：
 
-## 演習1：位相の変更
-1. （Notebookに図を出力）
-2. 山の時刻の変化：
+## 演習1：時間方向への波形の移動
+1. （Notebookに比較図を出力）
 
-## 演習2：周期成分の抽出
+## 演習2：周期モデルの実装と推定
+1. （Notebookに周期モデルの関数を定義）
+2. （Notebookに残差関数を定義）
+3. （Notebookに推定コードを記載して実行）
+
+## 演習3：周期成分の抽出
 1. （Notebookに図を出力）
 2. 周期成分と残差の違い：
 
-## 演習3：緩和係数の変更
+## 演習4：緩和係数の変更
 1. （Notebookに図を出力）
 2. 振幅と山の時刻の違い：
 
@@ -85,9 +93,9 @@ applied_programming_ii/
 1. （Notebookに各モデルのRMSEを出力）
 2. （Notebookに比較図を出力）
 
-## 課題2：周期の変更と応答
-1. （Notebookに比較図を出力）
-2. 周期と時定数の関係：
+## 課題2：応答データからの緩和係数の推定
+1. （Notebookに推定係数・時定数・RMSEを出力）
+2. （Notebookに入力・人工観測値・推定した応答の比較図を出力）
 ```
 
 5. `periodic_forcing.ipynb`の最初のコードセルに，ライブラリと保存先の設定をまとめて入力し，実行せよ．
@@ -209,7 +217,7 @@ $$
 - $T>0$ ：周期（年）．同じ変動を繰り返す時間間隔．
 - $\phi$ ：位相（ラジアン）．山や谷が現れる時刻を決める．
 
-振幅と周期を固定し，位相0の波形を計算する．この節の $s$ は単位を付けずに比較する．
+ここでは**3年間の変動をデモとして計算する**．時刻0〜3年を301点に分け，振幅と周期を固定して位相0の波形を求める．この節の $s$ は単位を付けずに比較する．
 
 <!-- cell:sine -->
 ```python
@@ -247,24 +255,32 @@ A\sin\left(\frac{2\pi t}{T}+\phi\right)
 =A\sin\left[\frac{2\pi}{T}\left(t+\frac{\phi T}{2\pi}\right)\right].
 $$
 
- $\phi>0$ では，位相0の波形より $\phi T/(2\pi)$ だけ先の値を取るため，山は時間の早い側へ移る．位相0では，正弦が最大となる角度が $\pi/2$ なので，最初の山は $t=T/4$ に現れる． $\phi=\pi/2$ では移動量が $T/4$ となり，その山は時刻0へ移る．
+移動させたい時間を $h>0$（年）とすると，移動方向と位相の対応は次のとおりである．
 
-````{note} 演習1：位相の変更
+| 移動方向 | 移動後の波形 | 設定する位相 |
+| --- | --- | --- |
+| 山を $h$ 年後へ移す・右へずらす | $A\sin[2\pi(t-h)/T]$ | $\phi=-2\pi h/T$ |
+| 山を $h$ 年前へ移す・左へずらす | $A\sin[2\pi(t+h)/T]$ | $\phi=+2\pi h/T$ |
 
-1. 本文の計算・描画コードを使い，`phi`を $\pi/2$ に変えた波形を求めよ．元の波形と重ねた<span style="color:red">比較図をNotebookに出力せよ</span>．計算結果は`s_shift`に保存せよ．
-2. 図から，位相0の波形に対する<span style="color:red">山の時刻の移動方向と移動量を答えよ</span>．
+位相0では，最初の山は $t=T/4$ に現れる．**山を後の時刻へ移すときは，正弦関数の引数から移動量に対応する角度を引く**．
+
+````{note} 演習1：時間方向への波形の移動
+
+1. 振幅と周期を固定し，元の波形の山が，周期の4分の1に当たる時間だけ**後の時刻**に現れるように，波形全体を右へずらせ．移動する時間を`time_shift`，移動後の計算結果を`s_shift`に保存し，本文のコードから位相を設定して，元の波形と重ねた<span style="color:red">比較図をNotebookに出力せよ</span>．
 ````
 
 ````{visible-answer} 演習1の解答例
 
-位相を変え，本文と同じ式から波形を求める．
+周期を基準に移動時間を決め，後の時刻へ移すため位相を負にする．
 
 <!-- cell:answer1_calc -->
 ```{code-block} python
-:emphasize-lines: 1
+:linenos:
+:emphasize-lines: 1-2
 :class: code-focus
 
-phi = np.pi / 2
+time_shift = T / 4
+phi = -2 * np.pi * time_shift / T
 s_shift = A * np.sin(2 * np.pi * t_demo / T + phi)
 ```
 
@@ -272,13 +288,14 @@ s_shift = A * np.sin(2 * np.pi * t_demo / T + phi)
 
 <!-- cell:answer1_plot -->
 ```{code-block} python
+:linenos:
 :emphasize-lines: 3
 :class: code-focus
 
 fig, ax = plt.subplots(figsize=(8, 3.5))
 ax.plot(t_demo, s_demo, color="tab:blue", label="位相0")
-ax.plot(t_demo, s_shift, color="tab:orange", label="位相π/2")
-ax.set_title("位相による山の時刻の変化")
+ax.plot(t_demo, s_shift, color="tab:orange", label="元よりT/4年後へ移動")
+ax.set_title("周期の4分の1だけ後へ移した波形")
 ax.set_xlabel("経過時間 [年]")
 ax.set_ylabel("s(t)")
 ax.grid(True)
@@ -290,7 +307,7 @@ plt.show()
 
 ![位相の比較](figs/09/exercise1.png)
 
-**2．山の時刻**：早い側へ0.25年，すなわち3か月移動する．最初の山は0.25年から0年へ移る．
+この条件では移動時間は0.25年で，最初の山は0.25年から0.5年へ移る．
 ````
 
 ### トレンドと年周期の組合せ
@@ -334,7 +351,47 @@ $$
 | `periodic_level` | 時刻と4係数 | 各時刻の訪日外客数の計算値 |
 | `residuals_periodic` | 4係数・観測時刻・観測値 | 計算値から観測値を引いた残差の配列 |
 
-式の4係数を`beta`として受け取り，時刻の配列から計算値を返す．
+既習の`least_squares`に残差関数・探索の開始値・固定する配列を渡し，返された結果の`x`から推定係数を取り出す．引数と戻り値は[第7回](7_parameter_estimation.md)を参照する．
+
+````{note} 演習2：周期モデルの実装と推定
+
+1. 上の周期モデルの式を使い，【】を埋めて<span style="color:red">関数`periodic_level`を定義せよ</span>．
+
+4係数を取り出し，時刻ごとの計算値を返す．
+
+```python
+def periodic_level(t, beta):
+    b0, b1, bs, bc = beta
+    return 【トレンドと年周期を合わせた式】
+```
+
+2. 計算値から観測値を引いた配列を返すように，【】を埋めて<span style="color:red">関数`residuals_periodic`を定義せよ</span>．
+
+設問1の関数を呼び出し，残差を求める．
+
+```python
+def residuals_periodic(beta, t_obs, y_obs):
+    return 【周期モデルの計算値から観測値を引いた配列】
+```
+
+3. `result`と`beta`へ代入する右辺を埋め，<span style="color:red">係数を推定するコードを実行せよ</span>．
+
+残差関数を最小二乗法へ渡し，推定係数と停止条件を表示する．
+
+```python
+beta_initial = [100.0, 20.0, 0.0, 0.0]
+result = 【残差関数・開始値・固定する配列を指定した推定処理】
+beta = 【推定結果から取り出す係数の配列】
+print("停止条件:", result.success)
+print("係数 b0, b1, bs, bc:", beta.round(2))
+```
+````
+
+````{visible-answer} 演習2の解答例
+
+**1．周期モデルの関数**
+
+トレンドと年周期の式をそのまま実装する．
 
 <!-- cell:periodic_level -->
 ```python
@@ -343,7 +400,9 @@ def periodic_level(t, beta):
     return b0 + b1 * t + bs * np.sin(2 * np.pi * t) + bc * np.cos(2 * np.pi * t)
 ```
 
-第7回と同じく，**計算値から観測値を引いた残差**を返す．
+**2．残差関数**
+
+計算値から観測値を引き，最適化で用いる残差配列を返す．
 
 <!-- cell:residuals -->
 ```python
@@ -351,9 +410,9 @@ def residuals_periodic(beta, t_obs, y_obs):
     return periodic_level(t_obs, beta) - y_obs
 ```
 
-### 推定と同じ期間での比較
+**3．パラメタ推定**
 
-既習の`least_squares`で係数を推定し，96か月の残差とRMSEを求める．引数と戻り値は[第7回](7_parameter_estimation.md)を参照する．
+第7回と同じ呼び出し方で残差関数と固定値を渡し，`result.x`から係数を得る．
 
 <!-- cell:fit -->
 ```python
@@ -369,6 +428,9 @@ print("係数 b0, b1, bs, bc:", beta.round(2))
 停止条件: True
 係数 b0, b1, bs, bc: [48.22 31.61  9.59 -8.73]
 ```
+````
+
+### 推定と同じ期間での比較
 
 推定結果から計算値と残差を求める．
 
@@ -414,7 +476,7 @@ plt.show()
 **年周期を加えても残差は残る**．直線で表した増加傾向のずれや，各年固有の変動も含まれる．残差は，追加すべき要因を考える材料になる．
 
 
-````{note} 演習2：周期成分の抽出
+````{note} 演習3：周期成分の抽出
 
 1. 推定した`beta`と`g_fit`を使って【】を埋めよ．本文の2段の描画コードをコピーし，下段の`residual_fit`を`seasonal_component`に変えて，<span style="color:red">上段に観測値と当てはめた曲線，下段に周期成分を示す図を出力せよ</span>．下段の縦軸名も対応させよ．
 
@@ -428,13 +490,13 @@ seasonal_component = 【当てはめた曲線から直線部分を除いた値�
 2. 本文の残差の図と比較し，<span style="color:red">周期成分と残差がそれぞれ何を表すかを2文程度で説明せよ</span>．
 ````
 
-````{visible-answer} 演習2の解答例
+````{visible-answer} 演習3の解答例
 
 **1．周期成分の抽出と図**
 
 本文の式の直線部分を，推定した係数から計算する．周期成分は計算値からその直線部分を引いた値である．
 
-<!-- cell:answer2_calc -->
+<!-- cell:answer3_calc -->
 ```python
 trend_component = beta[0] + beta[1] * t_obs
 seasonal_component = g_fit - trend_component
@@ -442,8 +504,9 @@ seasonal_component = g_fit - trend_component
 
 本文の図で，下段に渡す配列を周期成分へ変更する．
 
-<!-- cell:answer2_plot -->
+<!-- cell:answer3_plot -->
 ```{code-block} python
+:linenos:
 :emphasize-lines: 7
 :class: code-focus
 
@@ -460,13 +523,13 @@ axes[1].set_xlabel("年")
 for ax in axes:
     ax.grid(True)
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "exercise2.png", dpi=150)
+fig.savefig(FIGURE_DIR / "exercise3.png", dpi=150)
 plt.show()
 ```
 
 **コードの補足**：`seasonal_component`はモデルが表す周期成分であり，推定した曲線とトレンドの差から求める．
 
-![当てはめた曲線と周期成分](figs/09/exercise2.png)
+![当てはめた曲線と周期成分](figs/09/exercise3.png)
 
 **2．違い**：周期成分は，モデルに含めた年周期の変動を表す．残差は，トレンドと年周期を合わせた計算値と観測値の差であり，モデルで説明しきれていない変動を表す．
 ````
@@ -483,7 +546,7 @@ $$
 
 - $x(t)$ ：目標に近づく状態変数（万人/月）．
 - $g(t)$ ：外部から与える目標値（万人/月）．
-- $\lambda>0$ ：緩和係数（1/年）．今回は値を指定して応答の違いを調べる．
+- $\lambda>0$ ：緩和係数（1/年）．値を指定して応答の違いを調べた後，応答のデータから推定する．
 
 この形を**緩和モデル**という．一定の目標値との差は指数減衰し，時定数は $1/\lambda$ である． $x<g$ なら増加， $x>g$ なら減少する．
 
@@ -491,7 +554,17 @@ $$
 
 ### 右辺と初期条件
 
-基準値200，振幅20，周期1年の目標値を与える関数を定義する．
+数値実験では，目標値を次の周期関数で与える．
+
+$$
+g(t)=200+20\sin\left(\frac{2\pi t}{T}\right).
+$$
+
+- **基準値**：200万人/月．周期変動の中心となる水準．
+- **振幅**：20万人/月．目標値は180〜220万人/月の範囲で変動する．
+- $T$ ：周期（年）．コードでは`period`に対応し，以下の基本条件では1年とする．
+
+時刻`t`と周期`period`から，その時刻の目標値を返す関数を定義する．
 
 <!-- cell:target -->
 ```python
@@ -550,7 +623,7 @@ plt.show()
 
 ![周期入力と応答の比較](figs/09/response.png)
 
-応答の山は目標値の山より遅れ，振幅も小さくなる．第8回のタンクでも，入力をそのまま流出させず，いったん貯留することで応答が変わった．
+応答の山は目標値の山より遅れ，振幅も小さくなる．第8回の[3.3節「保存則と観測モデル」](8_tank_model.md#tank-balance)でも，入力をいったん貯留し，貯留量に応じて流出するモデルを用いた．流出量の計算結果は[第8回4.2節「流入量と残差の比較」](8_tank_model.md#tank-plot)で確認した．
 
 **繰り返す応答は，初期条件の影響が小さくなってから比較する**．同じ入力と係数で，初期値だけが異なる二つの解を $x_1,x_2$ とすると，差 $\delta(t)=x_1(t)-x_2(t)$ の式では入力項が打ち消し合い，
 
@@ -559,20 +632,21 @@ $$
 \delta(t)=\delta(0)e^{-\lambda t}
 $$
 
-を満たす．つまり，初期値の違いによる差は，第8回の減衰モデルと同じく時間とともに小さくなる．演習で使う遅い方の係数 $\lambda=3$ でも，2年後には初めの差の $e^{-6}\approx0.0025$ 倍，約0.25%となる．このため，演習3では2〜3年の区間を比較する．
+を満たす．つまり，初期値の違いによる差は，第8回の減衰モデルと同じく時間とともに小さくなる．演習で使う遅い方の係数 $\lambda=3$ でも，2年後には初めの差の $e^{-6}\approx0.0025$ 倍，約0.25%となる．このため，演習4では2〜3年の区間を比較する．
 
-````{note} 演習3：緩和係数の変更
+````{note} 演習4：緩和係数の変更
 
 1. 本文の計算コードをコピーし，緩和係数を3（1/年）に変えよ．初期値・周期・計算期間は固定し，計算結果を`x_slow`に保存せよ．本文の描画に追加して，<span style="color:red">目標値・係数12の応答・係数3の応答の比較図を出力せよ</span>．
 2. 計算開始直後の影響が小さい2〜3年の区間で比較し，係数を小さくしたときの<span style="color:red">振幅と山の時刻の変化を2文程度で説明せよ</span>．
 ````
 
-````{visible-answer} 演習3の解答例
+````{visible-answer} 演習4の解答例
 
 本文の係数だけを変え，同じ初期値と入力で計算する．
 
-<!-- cell:answer3_calc -->
+<!-- cell:answer4_calc -->
 ```{code-block} python
+:linenos:
 :emphasize-lines: 1
 :class: code-focus
 
@@ -587,8 +661,9 @@ x_slow = sol.y[0]
 
 本文の図に，係数3の応答を加える．
 
-<!-- cell:answer3_plot -->
+<!-- cell:answer4_plot -->
 ```{code-block} python
+:linenos:
 :emphasize-lines: 4
 :class: code-focus
 
@@ -602,14 +677,112 @@ ax.set_ylabel("月次水準 [万人/月]")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "exercise3.png", dpi=150)
+fig.savefig(FIGURE_DIR / "exercise4.png", dpi=150)
 plt.show()
 ```
 
-![緩和係数を変えた応答](figs/09/exercise3.png)
+![緩和係数を変えた応答](figs/09/exercise4.png)
 
 **2．比較**：係数3の応答は，係数12より振幅が小さい．山が現れる時刻も遅く，入力の変化に追いつくまでに時間を要する．
 ````
+
+(relaxation-estimation)=
+### 応答データからの緩和係数の推定
+
+**入力と初期値を固定し，応答のデータに合う緩和係数を求める**．第8回の降水量から流入量を求めるモデルと同じく，外部入力から応答を数値計算して残差を返す．
+
+| 役割 | 今回与える量 |
+| --- | --- |
+| 入力 | $g(t)=200+20\sin(2\pi t)$ ．基準値・振幅・周期・位相を固定 |
+| 初期条件 | $x(0)=200$ ．データ作成時に与えた既知の値 |
+| 比較するデータ | 各時刻の応答の値 |
+| 推定する係数 | $\lambda$ ．応答の振幅と遅れを決める係数 |
+
+訪日外客数への当てはめでは，観測量を $g(t)$ で直接表した．ここでは，既知の入力 $g(t)$ に対する応答 $x(t)$ のデータを使う．**入力の条件と応答の観測値を区別することが，係数を解釈する前提となる**．
+
+まず，本文で計算した`x_response`をデータとして元の係数を推定し直す．課題2では，同じ入力の下で別の係数から作成し，観測誤差を加えた人工データを使う．
+
+候補の係数`lam`と時刻の配列`t_response`，初期値`x_initial`，周期`period`を受け取り，各時刻の応答を返す関数を定義する．本文の`solve_ivp`の計算を関数にまとめる．時刻はすべて，初期条件を与えた時刻を0とする．
+
+<!-- cell:response_predict -->
+```python
+def predict_response(lam, t_response, x_initial, period):
+    sol = solve_ivp(
+        relaxation_rhs, (0.0, t_response[-1]), [x_initial],
+        t_eval=t_response, args=(lam, period), max_step=1 / 48,
+        rtol=1e-7, atol=1e-7,
+    )
+    return sol.y[0]
+```
+
+観測時刻を $t_i$ ，そこでの応答データを $y_i$ とする．候補の係数 $\lambda$ による計算値を $x(t_i;\lambda)$ と書くと，残差は
+
+$$
+e_i(\lambda)=x(t_i;\lambda)-y_i
+$$
+
+である． $i$ はデータの番号を表す．コードでは，時刻を`t_response`，応答データを`y_response`に保存する．
+
+第7・8回の残差関数と同じ形で，係数の配列`theta`を受け取り，残差の配列を返す．
+
+<!-- cell:response_residuals -->
+```python
+def residuals_response(theta, t_response, y_response, x_initial, period):
+    lam = theta[0]
+    x_model = predict_response(lam, t_response, x_initial, period)
+    return x_model - y_response
+```
+
+- **コードの補足**：推定する係数が一つの場合も，`least_squares`は係数を配列として渡す．`theta[0]`で緩和係数を取り出す．
+
+残差二乗和 $\sum_i e_i(\lambda)^2$ が小さくなる係数を探す．探索の開始値は3（1/年），探索範囲は計算上の設定として0.1〜100（1/年）とする．この開始値は，状態変数の初期値 $x(0)=200$ とは別の量である．
+
+本文で計算した応答を推定用の配列に入れ，周期と初期条件を固定する．
+
+<!-- cell:response_fit_data -->
+```python
+t_response = t_demo
+y_response = x_response
+period = 1.0
+x_initial = 200.0
+```
+
+残差関数を`least_squares`に渡し，推定係数を取り出す．
+
+<!-- cell:response_fit -->
+```python
+theta_initial = [3.0]
+result_response = least_squares(
+    residuals_response, theta_initial,
+    args=(t_response, y_response, x_initial, period),
+    bounds=([0.1], [100.0]),
+)
+lam_est = result_response.x[0]
+```
+
+- **コードの補足**：`args`には残差関数の`theta`以降の引数を順に渡す．`result_response.x[0]`が推定された緩和係数である．
+
+推定した係数で応答とRMSEを計算する．時刻の単位が年なので，時定数を月で表すには $1/\hat{\lambda}$ を12倍する． $\hat{\lambda}$ は緩和係数の推定値である．
+
+<!-- cell:response_fit_report -->
+```python
+x_est = predict_response(lam_est, t_response, x_initial, period)
+rmse_response = np.sqrt(np.mean((x_est - y_response) ** 2))
+print("停止条件:", result_response.success)
+print(f"推定した緩和係数: {lam_est:.2f} 1/年")
+print(f"時定数: {12 / lam_est:.2f} か月")
+print(f"RMSE: {rmse_response:.2f} 万人/月")
+```
+
+<!-- output:response_fit_report -->
+```text
+停止条件: True
+推定した緩和係数: 12.00 1/年
+時定数: 1.00 か月
+RMSE: 0.00 万人/月
+```
+
+元の係数12（1/年）と時定数1か月が得られる．ここでは同じ微分方程式で計算した応答を使っており，推定手順によって元の係数を回復できることを確認した．
 
 ```{tip} 電力需要への接続
 電力需要にも，日内・曜日・季節による変動がある．異なる周期の正弦・余弦を加えると，複数の時間間隔の変動を表せる．訪日外客数と同様に，観測量を周期関数で直接表す方法と，需要の変化に応答する機器や蓄電量の微分方程式を区別してモデル化する．
@@ -619,7 +792,7 @@ plt.show()
 
 - **周期性の表現**：振幅・周期・位相で変動の大きさと時間的な配置を表す．
 - **入力と応答の区別**：周期関数を右辺に与えると，状態変数の振幅や山の時刻は入力と異なり得る．
-- **データとの比較**：トレンドと年周期を当てはめ，残差からモデルで説明しきれていない変動を確認する．
+- **応答からの推定**：入力と初期値を固定し，計算した応答とデータの残差から，応答の速さを決める緩和係数を推定する．
 
 ## 課題
 
@@ -693,58 +866,119 @@ plt.show()
 年周期を加えることで，同じ期間の残差二乗和は小さくなる．ただし残差には，直線トレンドと実際の増加の違いなども残る．
 ````
 
-````{warning} 課題2：周期の変更と応答
+**課題2のデータ**
 
-1. 本文の目標値の関数と応答の計算・描画を使い，係数を12（1/年）に固定したまま周期を0.5年に変えよ．計算結果を`x_half`，目標値を`g_half`に保存し，周期1年と0.5年の結果を上下に配置した<span style="color:red">目標値と応答の比較図をNotebookに出力せよ</span>．
-2. 2〜3年の区間の図に基づき，周期が短くなったときに応答の振幅がどう変わるかを，<span style="color:red">時定数が同じであることと関連づけて2文程度で説明せよ</span>．
+`periodic_response_practice.csv`は，既知の年周期入力 $g(t)=200+20\sin(2\pi t)$ と初期条件 $x(0)=200$ から計算した応答に，観測誤差を加えた人工データである．緩和係数は本文と異なる値で作成している．
+
+- `elapsed_years`：初期条件を与えた時刻からの経過年数．0〜3年の37時点を収録．
+- `response`：誤差を含む応答の値（万人/月）．初期条件には，既知の200を使う．
+
+````{warning} 課題2：応答データからの緩和係数の推定
+
+1. [本文の推定手順](#relaxation-estimation)を使い，配布CSVの応答から緩和係数を推定せよ．データを`response_data`に読み込み，`elapsed_years`を`t_response`，`response`を`y_response`に入れよ．入力・周期・初期条件・探索の開始値・範囲は本文と同じにし，<span style="color:red">推定係数・時定数・RMSEをNotebookに出力せよ</span>．
+2. 本文の描画コードを使い，`t_demo`上の入力と推定した応答を曲線で，`t_response`上の人工観測値を点で示せ．推定した応答を`x_est_demo`に保存し，<span style="color:red">三つを重ねた比較図をNotebookに出力せよ</span>．
 ````
 
 ````{visible-answer} 課題2の解答例
 
-演習3で変更した係数を12へ戻し，本文の周期だけを変える．
+**1．緩和係数・時定数・RMSE**
 
-<!-- cell:homework2_calc -->
-```{code-block} python
-:emphasize-lines: 1
-:class: code-focus
+本文のCSVの読み込みを使い，課題用の応答データを確認する．
 
-period = 0.5
-lam = 12.0
-sol = solve_ivp(
-    relaxation_rhs, (t_demo[0], t_demo[-1]), [x0],
-    t_eval=t_demo, args=(lam, period), max_step=1 / 48,
-    rtol=1e-7, atol=1e-7,
-)
-x_half = sol.y[0]
-g_half = periodic_target(t_demo, period)
+<!-- cell:homework2_read -->
+```python
+response_data = pd.read_csv(DATA_DIR / "periodic_response_practice.csv")
+print(response_data.head())
 ```
 
-本文の描画を上下に配置し，周期ごとの目標値と応答を比べる．
+<!-- output:homework2_read -->
+```text
+   elapsed_years    response
+0       0.000000  199.800086
+1       0.083333  201.545799
+2       0.166667  205.863589
+3       0.250000  211.807426
+4       0.333333  214.255926
+```
+
+本文の`t_demo`と`x_response`に代えて，配布CSVの時刻と応答を使う．入力と初期条件は本文の設定を保つ．
+
+<!-- cell:homework2_data -->
+```python
+t_response = response_data["elapsed_years"].values
+y_response = response_data["response"].values
+period = 1.0
+x_initial = 200.0
+```
+
+**時刻と応答の配列を入れ替えることで，同じ残差関数を配布データに適用できる**．本文の推定コードをそのまま実行する．
+
+<!-- cell:homework2_fit -->
+```python
+theta_initial = [3.0]
+result_response = least_squares(
+    residuals_response, theta_initial,
+    args=(t_response, y_response, x_initial, period),
+    bounds=([0.1], [100.0]),
+)
+lam_est = result_response.x[0]
+```
+
+本文と同じ計算で推定結果を表示する．
+
+<!-- cell:homework2_report -->
+```python
+x_est = predict_response(lam_est, t_response, x_initial, period)
+rmse_response = np.sqrt(np.mean((x_est - y_response) ** 2))
+print("停止条件:", result_response.success)
+print(f"推定した緩和係数: {lam_est:.2f} 1/年")
+print(f"時定数: {12 / lam_est:.2f} か月")
+print(f"RMSE: {rmse_response:.2f} 万人/月")
+```
+
+<!-- output:homework2_report -->
+```text
+停止条件: True
+推定した緩和係数: 5.89 1/年
+時定数: 2.04 か月
+RMSE: 0.63 万人/月
+```
+
+**2．入力・人工観測値・推定した応答の比較図**
+
+描画用の細かい時刻で，同じ推定係数による応答を計算する．
+
+<!-- cell:homework2_calc -->
+```python
+x_est_demo = predict_response(lam_est, t_demo, x_initial, period)
+g_demo = periodic_target(t_demo, period)
+```
+
+本文の入力と応答の図に，配布データの点を追加する．
 
 <!-- cell:homework2_plot -->
-```python
-fig, axes = plt.subplots(2, 1, figsize=(8, 6), sharex=True, sharey=True)
-axes[0].plot(t_demo, g_demo, color="black", linestyle="--", label="目標値")
-axes[0].plot(t_demo, x_response, color="tab:blue", label="応答")
-axes[0].set_title("周期1年，λ=12")
-axes[1].plot(t_demo, g_half, color="black", linestyle="--", label="目標値")
-axes[1].plot(t_demo, x_half, color="tab:blue", label="応答")
-axes[1].set_title("周期0.5年，λ=12")
-axes[1].set_xlabel("経過時間 [年]")
-for ax in axes:
-    ax.set_ylabel("月次水準 [万人/月]")
-    ax.grid(True)
-    ax.legend()
+```{code-block} python
+:linenos:
+:emphasize-lines: 4
+:class: code-focus
+
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_demo, g_demo, color="black", linestyle="--", label="目標値 g(t)")
+ax.plot(t_demo, x_est_demo, color="tab:blue", label="推定した応答")
+ax.plot(t_response, y_response, color="tab:orange", marker="o", linestyle="none", markersize=4, label="人工観測値")
+ax.set_title("応答データからの緩和係数の推定")
+ax.set_xlabel("経過時間 [年]")
+ax.set_ylabel("月次水準 [万人/月]")
+ax.grid(True)
+ax.legend()
 fig.tight_layout()
 fig.savefig(FIGURE_DIR / "homework2.png", dpi=150)
 plt.show()
 ```
 
-- **コードの補足**：`sharey=True`は，上下の図の縦軸の範囲を共通にし，振幅を同じ尺度で比較する指定である．
+![人工観測データから推定した緩和モデルの応答](figs/09/homework2.png)
 
-![入力の周期による応答の違い](figs/09/homework2.png)
-
-**2．周期と時定数**：周期が短い方が，応答の振幅は小さい．時定数は同じ1か月のため，目標値が速く変動する場合ほどその変化に追いつきにくくなる．
+入力より小さい振幅と遅い山の時刻を，推定した応答が再現している．RMSEは，推定した応答と人工観測値の差の大きさを表す．
 ````
 
 ### 提出先・期限
@@ -913,6 +1147,7 @@ x_exact = (m + a * np.sin(omega * t_demo) + b * np.cos(omega * t_demo)
 
 <!-- cell:advanced_response_plot -->
 ```{code-block} python
+:linenos:
 :emphasize-lines: 4
 :class: code-focus
 
