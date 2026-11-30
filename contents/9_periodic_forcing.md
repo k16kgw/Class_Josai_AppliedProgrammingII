@@ -9,6 +9,14 @@ downloads:
 
 ### 今回の位置付け
 
+1. 現象の理解
+2. <span style="color:red">仮定の設定</span>
+3. <span style="color:red">数理モデルの構築</span>
+4. <span style="color:red">数値シミュレーション</span>
+5. データとの比較
+6. パラメタ推定
+7. モデルの検証と改善
+
 - **第8回**：観測した降水量を入力として，集水域の貯留とダムへの流入量を計算した．
 - **第9回**：繰り返す変動を周期関数で表し，その関数を入力とする微分方程式の応答を計算する．
 
@@ -21,7 +29,7 @@ downloads:
 - **微分方程式の応答**：周期入力と状態変数を区別し，緩和係数を変えた計算結果を比較できる．
 
 <!--
-105分の目安：準備とデータの確認15分，周期関数と演習1に25分，既習の最小二乗法による当てはめ20分，周期入力への応答と演習2に30分，まとめと課題の説明5分，操作・質問の予備10分．
+105分の目安：準備とデータの確認15分，周期関数と演習1に20分，最小二乗法・周期成分の抽出と演習2に25分，周期入力への応答と演習3に30分，まとめと課題の説明5分，操作・質問の予備10分．
 授業中は2012〜2019年の同じデータで完結する．別期間への適用，電力データの取得，半年周期の追加は本文の実習に含めない．
 -->
 
@@ -29,7 +37,7 @@ downloads:
 
 ````{note} 演習0：作業フォルダとNotebookの準備
 
-1. 第9回のフォルダとNotebookを作成せよ．
+1. 第9回の作業フォルダを作成せよ．
 
 ```bash
 mkdir -p ~/applied_programming_ii/09/notebooks
@@ -52,7 +60,8 @@ applied_programming_ii/
 ```
 
 2. 講義タイトル右上のダウンロードボタンから`visitors_monthly.csv`を取得し，共通の`data`フォルダに保存せよ．出典は[授業用データ一覧](../data/README.md)を参照せよ．
-3. `README.md`に次の解答欄を作成せよ．
+3. `~/applied_programming_ii/09/notebooks/`にPythonのNotebookを新規作成し，ファイル名を`periodic_forcing.ipynb`として保存せよ．以降のコードはこのNotebookに入力せよ．
+4. `09`フォルダに`README.md`を作成し，次の解答欄を記入せよ．
 
 ```markdown
 # 応用プログラミングII 第9回
@@ -64,7 +73,11 @@ applied_programming_ii/
 1. （Notebookに図を出力）
 2. 山の時刻の変化：
 
-## 演習2：緩和係数の変更
+## 演習2：周期成分の抽出
+1. （Notebookに図を出力）
+2. 周期成分と残差の違い：
+
+## 演習3：緩和係数の変更
 1. （Notebookに図を出力）
 2. 振幅と山の時刻の違い：
 
@@ -77,7 +90,7 @@ applied_programming_ii/
 2. 周期と時定数の関係：
 ```
 
-4. 最初のコードセルに，ライブラリと保存先の設定をまとめて入力し，実行せよ．
+5. `periodic_forcing.ipynb`の最初のコードセルに，ライブラリと保存先の設定をまとめて入力し，実行せよ．
 
 <!-- cell:setup -->
 ```python
@@ -107,17 +120,23 @@ print("データの有無:", (DATA_DIR / "visitors_monthly.csv").exists())
 
 日本政府観光局（JNTO）の訪日外客数は，月ごとの入国外国人旅行者数である．[集計の定義](https://statistics.jnto.go.jp/faq/)には駐在員や留学生なども含まれ，入国の都度数える．
 
-授業用CSVを読み込み，先頭と欠損値を確認する．
+授業用CSVを`visitors`に読み込む．
 
 <!-- cell:read -->
 ```python
 visitors = pd.read_csv(DATA_DIR / "visitors_monthly.csv")
+```
+
+先頭の行から列の意味を確認し，欠損値の数を調べる．
+
+<!-- cell:inspect -->
+```python
 print(visitors.head())
 print("欠損値の数:")
 print(visitors.isna().sum().to_string())
 ```
 
-<!-- output:read -->
+<!-- output:inspect -->
 ```text
    year  month  visitors
 0  2003      1    450847
@@ -171,6 +190,13 @@ plt.show()
 
 ### 振幅・周期・位相
 
+同じ形の変動を一定の時間間隔で繰り返す関数を考える．
+
+- **周期関数**：正の定数 $T$ に対して，すべての時刻 $t$ で $f(t+T)=f(t)$ を満たす関数 $f$．この $T$ を周期という．
+- **ラジアン**：円の弧の長さと半径の比で角度を表す単位．1周は $2\pi$ ラジアン，半周は $\pi$ ラジアンに当たる．
+
+正弦関数は角度が $2\pi$ 増えると同じ値を取る．時刻が $T$ 進んだときに角度が $2\pi$ 増えるよう，時刻 $t$ を $2\pi t/T$ へ換算する．
+
 周期的な変動を，次の正弦関数で表す．
 
 $$
@@ -214,7 +240,14 @@ plt.show()
 
 ![1年周期の正弦関数](figs/09/sine.png)
 
-位相0では，最初の山は $t=T/4$ に現れる．位相を $\pi/2$ 増やすと，波形が時間の早い側へ $T/4$ だけ移動する．
+**位相の変更は，波形の時間方向の移動に対応する**．引数を次のように書き直すと，その関係が分かる．
+
+$$
+A\sin\left(\frac{2\pi t}{T}+\phi\right)
+=A\sin\left[\frac{2\pi}{T}\left(t+\frac{\phi T}{2\pi}\right)\right].
+$$
+
+ $\phi>0$ では，位相0の波形より $\phi T/(2\pi)$ だけ先の値を取るため，山は時間の早い側へ移る．位相0では，正弦が最大となる角度が $\pi/2$ なので，最初の山は $t=T/4$ に現れる． $\phi=\pi/2$ では移動量が $T/4$ となり，その山は時刻0へ移る．
 
 ````{note} 演習1：位相の変更
 
@@ -262,7 +295,10 @@ plt.show()
 
 ### トレンドと年周期の組合せ
 
-訪日外客数を，直線的な増加と年周期の和で表す．
+- **トレンド**：時系列の長期的な増加・減少の傾向．ここでは直線で近似する．
+- **周期成分**：一定の時間間隔で繰り返す変動を表す部分．ここでは1年周期の正弦・余弦を使う．
+
+訪日外客数を，トレンドと年周期の和で表す．時刻 $t$ の単位は年であり，周期 $T=1$ として $2\pi t/T=2\pi t$ と書く．
 
 $$
 g(t)=b_0+b_1t+b_s\sin(2\pi t)+b_c\cos(2\pi t).
@@ -273,11 +309,30 @@ $$
 - $b_1$ ：直線部分の1年あたりの増加量（万人/月/年）．
 - $b_s,b_c$ ：正弦・余弦の係数（万人/月）．この4係数を推定する．
 
-正弦と余弦を組み合わせると，**山の時刻もデータに合わせて変えられる**．加法定理から $A\sin(2\pi t+\phi)=A\cos\phi\sin(2\pi t)+A\sin\phi\cos(2\pi t)$ となるためである．周期成分の振幅は $\sqrt{b_s^2+b_c^2}$ で求まる．正弦・余弦を使った回帰を**調和回帰**という．
+正弦と余弦を組み合わせると，**山の時刻もデータに合わせて変えられる**．加法定理によって，振幅 $A$ と位相 $\phi$ を持つ年周期の変動は次のように書ける．
+
+$$
+A\sin(2\pi t+\phi)
+=A\cos\phi\sin(2\pi t)+A\sin\phi\cos(2\pi t).
+$$
+
+係数を対応させると $b_s=A\cos\phi$， $b_c=A\sin\phi$ となる．したがって，
+
+$$
+b_s^2+b_c^2=A^2(\cos^2\phi+\sin^2\phi)=A^2,
+\qquad A=\sqrt{b_s^2+b_c^2}.
+$$
+
+**正弦・余弦の係数を推定すれば，振幅と山の時刻をデータに合わせられる**．正弦・余弦を使った回帰を**調和回帰**という．
 
 ## 既習の最小二乗法による当てはめ
 
 ### 計算値と残差の関数
+
+| 関数 | 入力 | 出力 |
+| --- | --- | --- |
+| `periodic_level` | 時刻と4係数 | 各時刻の訪日外客数の計算値 |
+| `residuals_periodic` | 4係数・観測時刻・観測値 | 計算値から観測値を引いた残差の配列 |
 
 式の4係数を`beta`として受け取り，時刻の配列から計算値を返す．
 
@@ -357,6 +412,64 @@ plt.show()
 ![トレンドと年周期の当てはめと残差](figs/09/periodic_fit.png)
 
 **年周期を加えても残差は残る**．直線で表した増加傾向のずれや，各年固有の変動も含まれる．残差は，追加すべき要因を考える材料になる．
+
+
+````{note} 演習2：周期成分の抽出
+
+1. 推定した`beta`と`g_fit`を使って【】を埋めよ．本文の2段の描画コードをコピーし，下段の`residual_fit`を`seasonal_component`に変えて，<span style="color:red">上段に観測値と当てはめた曲線，下段に周期成分を示す図を出力せよ</span>．下段の縦軸名も対応させよ．
+
+トレンドの部分を取り出し，当てはめた曲線との差から周期成分を求める．
+
+```python
+trend_component = 【推定した係数で表した直線部分】
+seasonal_component = 【当てはめた曲線から直線部分を除いた値】
+```
+
+2. 本文の残差の図と比較し，<span style="color:red">周期成分と残差がそれぞれ何を表すかを2文程度で説明せよ</span>．
+````
+
+````{visible-answer} 演習2の解答例
+
+**1．周期成分の抽出と図**
+
+本文の式の直線部分を，推定した係数から計算する．周期成分は計算値からその直線部分を引いた値である．
+
+<!-- cell:answer2_calc -->
+```python
+trend_component = beta[0] + beta[1] * t_obs
+seasonal_component = g_fit - trend_component
+```
+
+本文の図で，下段に渡す配列を周期成分へ変更する．
+
+<!-- cell:answer2_plot -->
+```{code-block} python
+:emphasize-lines: 7
+:class: code-focus
+
+fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
+axes[0].plot(t_obs + 2012, y_obs, color="black", marker="o", markersize=3, label="観測値")
+axes[0].plot(t_obs + 2012, g_fit, color="tab:blue", label="トレンド＋年周期")
+axes[0].set_title("当てはめた曲線と周期成分")
+axes[0].set_ylabel("訪日外客数 [万人/月]")
+axes[0].legend()
+axes[1].plot(t_obs + 2012, seasonal_component, color="tab:blue")
+axes[1].axhline(0, color="black", linewidth=0.8)
+axes[1].set_ylabel("周期成分 [万人/月]")
+axes[1].set_xlabel("年")
+for ax in axes:
+    ax.grid(True)
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "exercise2.png", dpi=150)
+plt.show()
+```
+
+**コードの補足**：`seasonal_component`はモデルが表す周期成分であり，推定した曲線とトレンドの差から求める．
+
+![当てはめた曲線と周期成分](figs/09/exercise2.png)
+
+**2．違い**：周期成分は，モデルに含めた年周期の変動を表す．残差は，トレンドと年周期を合わせた計算値と観測値の差であり，モデルで説明しきれていない変動を表す．
+````
 
 ## 周期入力に対する微分方程式の応答
 
@@ -439,17 +552,26 @@ plt.show()
 
 応答の山は目標値の山より遅れ，振幅も小さくなる．第8回のタンクでも，入力をそのまま流出させず，いったん貯留することで応答が変わった．
 
-````{note} 演習2：緩和係数の変更
+**繰り返す応答は，初期条件の影響が小さくなってから比較する**．同じ入力と係数で，初期値だけが異なる二つの解を $x_1,x_2$ とすると，差 $\delta(t)=x_1(t)-x_2(t)$ の式では入力項が打ち消し合い，
+
+$$
+\frac{d\delta}{dt}=-\lambda\delta,\qquad
+\delta(t)=\delta(0)e^{-\lambda t}
+$$
+
+を満たす．つまり，初期値の違いによる差は，第8回の減衰モデルと同じく時間とともに小さくなる．演習で使う遅い方の係数 $\lambda=3$ でも，2年後には初めの差の $e^{-6}\approx0.0025$ 倍，約0.25%となる．このため，演習3では2〜3年の区間を比較する．
+
+````{note} 演習3：緩和係数の変更
 
 1. 本文の計算コードをコピーし，緩和係数を3（1/年）に変えよ．初期値・周期・計算期間は固定し，計算結果を`x_slow`に保存せよ．本文の描画に追加して，<span style="color:red">目標値・係数12の応答・係数3の応答の比較図を出力せよ</span>．
 2. 計算開始直後の影響が小さい2〜3年の区間で比較し，係数を小さくしたときの<span style="color:red">振幅と山の時刻の変化を2文程度で説明せよ</span>．
 ````
 
-````{visible-answer} 演習2の解答例
+````{visible-answer} 演習3の解答例
 
 本文の係数だけを変え，同じ初期値と入力で計算する．
 
-<!-- cell:answer2_calc -->
+<!-- cell:answer3_calc -->
 ```{code-block} python
 :emphasize-lines: 1
 :class: code-focus
@@ -465,7 +587,7 @@ x_slow = sol.y[0]
 
 本文の図に，係数3の応答を加える．
 
-<!-- cell:answer2_plot -->
+<!-- cell:answer3_plot -->
 ```{code-block} python
 :emphasize-lines: 4
 :class: code-focus
@@ -480,11 +602,11 @@ ax.set_ylabel("月次水準 [万人/月]")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "exercise2.png", dpi=150)
+fig.savefig(FIGURE_DIR / "exercise3.png", dpi=150)
 plt.show()
 ```
 
-![緩和係数を変えた応答](figs/09/exercise2.png)
+![緩和係数を変えた応答](figs/09/exercise3.png)
 
 **2．比較**：係数3の応答は，係数12より振幅が小さい．山が現れる時刻も遅く，入力の変化に追いつくまでに時間を要する．
 ````
@@ -579,7 +701,7 @@ plt.show()
 
 ````{visible-answer} 課題2の解答例
 
-演習2で変更した係数を12へ戻し，本文の周期だけを変える．
+演習3で変更した係数を12へ戻し，本文の周期だけを変える．
 
 <!-- cell:homework2_calc -->
 ```{code-block} python
@@ -633,7 +755,9 @@ plt.show()
 
 ## 自主学習用の発展課題
 
-````{note} 発展課題：半年周期の追加
+### 半年周期の追加
+
+````{note} 発展課題1：半年周期の追加
 
 本文の`periodic_level`に半年周期の正弦・余弦を追加し，同じ2012〜2019年のデータを使う．
 
@@ -642,7 +766,7 @@ plt.show()
 3. 当てはめの改善と係数の増加を踏まえ，モデルを比較するために<span style="color:red">追加で確認したいことを一つ述べよ</span>．
 ````
 
-````{visible-answer} 発展課題の解答例
+````{visible-answer} 発展課題1の解答例
 
 **1．RMSEの比較**
 
@@ -699,4 +823,137 @@ plt.show()
 ![半年周期の追加](figs/09/advanced.png)
 
 **3．追加の確認**：係数を固定して別の期間の誤差を比較する．係数を増やすと同じ期間への当てはまりは改善し得るため，未使用データでも改善するかを確かめる．
+````
+
+
+### 周期応答の解析解と緩和係数の識別
+
+一般の周期入力を $g(t)=m+A\sin(\omega t)$ とする． $m$ は基準値， $A>0$ は入力の振幅で，いずれも $x$ と同じ単位を持つ． $\omega=2\pi/T$ は角周波数（ラジアン/年）， $T>0$ は周期（年）である．緩和係数 $\lambda>0$ と初期値 $x(0)=x_0$ を与える．
+
+**周期解**は，入力と同じ周期で繰り返す解を指す．ここでは $x_{\mathrm{p}}(t)$ と書く．
+
+````{note} 発展課題2：解析解による応答の検証
+
+1. $x_{\mathrm{p}}(t)=m+a\sin(\omega t)+b\cos(\omega t)$ と置き，微分方程式 $x'=\lambda(g-x)$ に代入せよ．係数比較から $a,b$ を求め，<span style="color:red">初期条件も満たす解 $x(t)$ を導け</span>．周期解との差が満たす微分方程式に注目せよ．
+2. 本文と同じ $m=200$， $A=20$， $T=1$， $\lambda=12$， $x_0=200$ を使え．導いた解析解を`t_demo`で計算し，本文の`x_response`と重ねた<span style="color:red">解析解と数値解の比較図をNotebookに出力せよ</span>．
+3. 周期解の振幅を $B=\sqrt{a^2+b^2}$ とする．入力の $A,T$ が既知のとき， $0<B<A$ から $\lambda$ を求める式を導き， $B$ が $A$ に近いと推定値が観測誤差に敏感になる理由を，<span style="color:red">式とその説明を用いて答えよ</span>．
+````
+
+````{visible-answer} 発展課題2の解答例
+
+**1．主張**
+
+ $\lambda>0$， $\omega>0$ の下で，初期値問題の解は
+
+$$
+\begin{aligned}
+a&=\frac{A\lambda^2}{\lambda^2+\omega^2},\qquad
+b=-\frac{A\lambda\omega}{\lambda^2+\omega^2},\\
+x(t)&=m+a\sin(\omega t)+b\cos(\omega t)
+       +(x_0-m-b)e^{-\lambda t}
+\end{aligned}
+$$
+
+である．
+
+**証明・ステップ1：周期解の係数比較**
+
+仮定した周期解を微分し，右辺へ代入する．
+
+$$
+\omega a\cos(\omega t)-\omega b\sin(\omega t)
+=\lambda\bigl((A-a)\sin(\omega t)-b\cos(\omega t)\bigr).
+$$
+
+正弦と余弦の係数をそれぞれ比較すると
+
+$$
+-\omega b=\lambda(A-a),\qquad \omega a=-\lambda b.
+$$
+
+第2式から $b=-\omega a/\lambda$ を得る．これを第1式へ代入して
+
+$$
+\frac{\omega^2}{\lambda}a=\lambda(A-a)
+\quad\Longrightarrow\quad
+(\lambda^2+\omega^2)a=\lambda^2A
+$$
+
+となり，主張の $a,b$ が得られる．
+
+**証明・ステップ2：周期解との差**
+
+解と周期解の差を $z=x-x_{\mathrm{p}}$ と置くと，入力項が消えて $z'=-\lambda z$ となる．したがって $z(t)=z(0)e^{-\lambda t}$ であり， $z(0)=x_0-m-b$ より解の式を得る．この差を**過渡成分**といい，初期条件に依存して指数関数的に減衰する．
+
+**初期条件と長時間後の確認**
+
+ $t=0$ を代入すると $x(0)=m+b+x_0-m-b=x_0$ となる．また， $t\to\infty$ で過渡成分が0へ近づき，解は周期解に近づく．
+
+**2．解析解と数値解の比較**
+
+本文の入力条件と初期値を使い，導いた式を配列で計算する．
+
+<!-- cell:advanced_response_exact -->
+```python
+period = 1.0
+lam = 12.0
+x0 = 200.0
+m = 200.0
+A = 20.0
+omega = 2 * np.pi / period
+a = A * lam ** 2 / (lam ** 2 + omega ** 2)
+b = -A * lam * omega / (lam ** 2 + omega ** 2)
+x_exact = (m + a * np.sin(omega * t_demo) + b * np.cos(omega * t_demo)
+           + (x0 - m - b) * np.exp(-lam * t_demo))
+```
+
+- **コードの補足**：`np.exp`は指数関数を配列の各要素に適用する．最後の項が初期条件による過渡成分である．
+
+本文の目標値と応答の図に，解析解を破線で追加する．
+
+<!-- cell:advanced_response_plot -->
+```{code-block} python
+:emphasize-lines: 4
+:class: code-focus
+
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_demo, g_demo, color="black", linestyle="--", label="目標値 g(t)")
+ax.plot(t_demo, x_response, color="tab:blue", label="数値解")
+ax.plot(t_demo, x_exact, color="tab:orange", linestyle="--", label="解析解")
+ax.set_title("周期入力への応答：解析解と数値解")
+ax.set_xlabel("経過時間 [年]")
+ax.set_ylabel("月次水準 [万人/月]")
+ax.grid(True)
+ax.legend()
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "advanced_response.png", dpi=150)
+plt.show()
+```
+
+![解析解と数値解の比較](figs/09/advanced_response.png)
+
+解析解と数値解は図上でほぼ重なる．入力だけでなく過渡成分を含めることで，計算開始直後も本文の初期条件と一致する．
+
+**3．振幅からの推定と誤差の影響**
+
+係数の式から，周期解の振幅は
+
+$$
+B=\sqrt{a^2+b^2}=\frac{A\lambda}{\sqrt{\lambda^2+\omega^2}}
+$$
+
+となる．両辺を二乗して整理すると
+
+$$
+B^2\omega^2=\lambda^2(A^2-B^2),\qquad
+\lambda=\frac{\omega B}{\sqrt{A^2-B^2}}.
+$$
+
+ $B\to A$ では分母が0に近づく．さらに
+
+$$
+\frac{d\lambda}{dB}=\frac{\omega A^2}{(A^2-B^2)^{3/2}}
+$$
+
+も大きくなるため，振幅の小さな測定誤差が，緩和係数の大きな変化につながる．**入力と応答の振幅がほぼ等しい場合は，振幅だけから緩和係数を精度よく決めにくい**．第5・7回の，計算結果がほぼ同じになるパラメタを区別しにくい状況と対応する．
 ````

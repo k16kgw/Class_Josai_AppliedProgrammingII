@@ -1,5 +1,8 @@
 ---
-downloads: []
+downloads:
+  - file: ../data/covid19_new_cases_daily.csv
+    filename: covid19_new_cases_daily.csv
+    title: covid19_new_cases_daily.csv
 ---
 
 # 第11回　感染症モデル
@@ -7,68 +10,56 @@ downloads: []
 ### 今回の位置付け
 
 1. 現象の理解
-2. 仮定の設定
+2. <span style="color:red">仮定の設定</span>
 3. <span style="color:red">数理モデルの構築</span>
-4. 数値シミュレーション
-5. <span style="color:red">データとの比較</span>
+4. <span style="color:red">数値シミュレーション</span>
+5. データとの比較
 6. パラメタ推定
 7. モデルの検証と改善
 
-- 第10回：2つの状態変数が相互作用する連立微分方程式を扱った．
-- **第11回**：感受性者・感染者・回復者の移動を表すSIRモデルを構築する．
-  - モデルの構築：感染と回復の流れから3本の式を導き，人口の保存を確認する．
-  - 観測値との対応：新規陽性者数と状態変数の違いを整理し，観測モデルを通してパラメタを推定する．
+- **第10回**：個体群間の接触を二つの個体数の積で表した．
+- **第11回**：感染可能な人と感染性を持つ人の接触をモデル化し，区画間の移動を計算する．
 
 ### 到達目標
 
-- 感受性者，感染者，回復者の3区画と，区画間の流れを図で説明できる
-- 感染と回復による区画間の移行率から，SIRモデルの各式を自分で組み立て，各項の意味と単位を説明できる
-- `solve_ivp`でSIRモデルを解き，$S + I + R = N$ が数値的に保たれることを確認できる
-- 感染率 $\beta$，回復率 $\gamma$，初期感染者数 $I_0$ を変えたときの流行曲線の変化を説明し，基本再生産数 $R_0 = \beta / \gamma$ の意味を述べられる
-- 公開データの新規陽性者数がモデルの $I(t)$ ではなく新規感染の発生数に対応することを説明し，観測モデルを使って実データに当てはめられる
+今回は**区画の間を移る人数の収支**と，**感染性を持つ人数と日別の新規感染者数の区別**を扱う．
+
+- **立式**：SIRの三つの区画を定義し，移行する人数の流れから連立系を作れる．
+- **増減の条件**：基本再生産数と初期の感受性者数から，感染者数が増える条件を説明できる．
+- **観測との対応**：状態変数から日別の新規感染者数を計算し，報告データとの対応を説明できる．
 
 <!--
-**今回の流れ**（105分の目安）
-
-| 段階 | 内容 | 時間 |
-| --- | --- | --- |
-| 1 | 第10回の復習，新規陽性者数データの確認（演習0） | 10分 |
-| 2 | 3区画の図，感染と回復の流れ，SIRモデルの導出 | 25分 |
-| 3 | `solve_ivp`による実装，保存則の確認，観測モデル | 20分 |
-| 4 | パラメタと初期値の比較，第7波への当てはめ（演習1〜4） | 35分 |
-| 5 | モデルに足りないものの共有，まとめ，課題の説明 | 15分 |
+105分の目安：準備・データ確認15分，仮定・立式と演習1に25分，保存則・再生産数と演習2に25分，観測量と演習3に20分，まとめ・課題説明10分，予備10分．発展課題は自主学習用．
 -->
 
 ## 準備
 
 ````{note} 演習0：作業フォルダとNotebookの準備
 
-1. ターミナルで第11回の作業フォルダを作成せよ．データフォルダは共通のものを使う．
+1. 第11回のフォルダを作成せよ．
 
 ```bash
-mkdir -p ~/applied_programming_ii/11
+mkdir -p ~/applied_programming_ii/11/notebooks
+mkdir -p ~/applied_programming_ii/11/reports/figures
 cd ~/applied_programming_ii/11
-mkdir -p notebooks reports/figures
 ```
 
-作成するディレクトリ構成は次のとおりである．`data`は各回で共通に使用する．
+作成するファイルは次のとおりである．データは共通の`data`フォルダに保存する．
 
 ```text
 applied_programming_ii/
 ├── data/
+│   └── covid19_new_cases_daily.csv
 └── 11/
     ├── README.md
     ├── notebooks/
     │   └── sir_model.ipynb
-    └── reports/
-        └── figures/
+    └── reports/figures/
 ```
 
-2. 講義サイトの[授業用データ一覧](../data/README.md)から`covid19_new_cases_daily.csv`をダウンロードし，`~/applied_programming_ii/data/`に置く．
-
-3. `notebooks/sir_model.ipynb`を新規作成せよ．
-
-4. `11`フォルダに`README.md`を作り，次の内容を記入せよ．
+2. ページタイトル右上のダウンロードボタンからCSVを取得し，共通の`data`フォルダに保存せよ．
+3. `notebooks`フォルダにPythonのNotebookを新規作成し，`sir_model.ipynb`として保存せよ．以下のコードはこのNotebookで実行せよ．
+4. `11`フォルダに`README.md`を作成し，次の解答欄を記入せよ．
 
 ```markdown
 # 応用プログラミングII 第11回
@@ -76,662 +67,540 @@ applied_programming_ii/
 - 氏名：
 - 学籍番号：
 
-## 今日の目標
-
-SIRモデルを組み立てて実装し，パラメタの影響を調べ，新規陽性者数データに当てはめる．
-
-## 計算条件（基本シミュレーション）
-
-- 状態変数：S（感受性者），I（感染者），R（回復者）［人］
-- 総人口：N = 100000 人
-- パラメタ：beta = 0.3 /日，gamma = 0.1 /日
-- 初期条件：I(0) = 10 人，R(0) = 0 人，S(0) = N - 10 人
-- 計算区間：0〜200日
-
-## 演習1
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-## 演習2
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-## 演習3
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-| 変えたもの | 値 | ピークの日 | ピークの感染者数 | 最終的な回復者の割合 |
-| --- | --- | --- | --- | --- |
-
-## 演習4
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-## 課題1
-
-## 課題2の考察
+## 演習1：区画間移動の実装
+1. （Notebookに関数を定義）
+## 演習2：感染率の変更
+1. （Notebookに比較図を出力）
+2. （Notebookに基本再生産数を出力）
+## 演習3：状態変数と日別人数
+1. （Notebookに比較図を出力）
+2. 観測データと比較する量：
+## 課題1：平均感染性期間の変更
+1. （Notebookに基本再生産数を出力）
+2. （Notebookに比較図を出力）
+## 課題2：初めから免疫を持つ人の導入
+1. （Notebookに比較図を出力）
+2. 計算開始時の増減とその理由：
 ```
 
-5. Notebookの最初のコードセルに以下を入力し，実行できることを確認せよ．
+5. 最初のコードセルにライブラリと保存先の設定をまとめて入力し，実行せよ．
 
+ライブラリを読み込み，図の保存先を準備する．
+
+<!-- cell:setup -->
 ```python
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
-from scipy.optimize import least_squares
 
-plt.rcParams["font.family"] = "Hiragino Sans"  # 日本語表示用（macOS）
-
+plt.rcParams["font.family"] = "Hiragino Sans"
 PROJECT_DIR = Path.home() / "applied_programming_ii" / "11"
 DATA_DIR = Path.home() / "applied_programming_ii" / "data"
 FIGURE_DIR = PROJECT_DIR / "reports" / "figures"
 FIGURE_DIR.mkdir(parents=True, exist_ok=True)
-
-print("作業フォルダ:", PROJECT_DIR)
-print("感染者数データの有無:", (DATA_DIR / "covid19_new_cases_daily.csv").exists())
 ```
+
 ````
 
-## 復習と今回の準備
+## 復習と報告データの確認
 
-- 連立微分方程式：第10回では右辺が2成分を返す関数を`solve_ivp`に渡した．今回は3成分に拡張する．
-- 解の取り出し：`sol.y[0]`，`sol.y[1]`などの各行が，初期値と同じ順番の状態変数に対応する．
-- 保存則：第6回と同様に，各区画の変化率を流入率と流出率の差で表す．
+- **連立系**：状態変数の数だけ変化率を返す．第10回の2成分から3成分へ増やす．
+- **収支**：区画から出た人数は，移動先の区画へ同じ人数だけ入る．
 
-## 導入：新規陽性者数の波
+厚生労働省の[公開データ](https://www.mhlw.go.jp/stf/covid-19/open-data.html)から作成した授業用CSVを使う．各列は報告日別の新規陽性者数（人）であり，全国・埼玉県・東京都を収録している．
 
-厚生労働省が公開していた新型コロナウイルス感染症の新規陽性者数を読み込む．
-2020年1月16日から，全数把握が終了した2023年5月8日までの，報告日ごとの人数である．
+日付を日時型として読み込む．
 
+<!-- cell:read -->
 ```python
 cases = pd.read_csv(DATA_DIR / "covid19_new_cases_daily.csv", parse_dates=["date"])
-
-# 曜日による報告数の偏りを弱めるため，前後3日を含む7日間の平均を計算する．
-cases["japan_7d"] = cases["new_cases_japan"].rolling(7, center=True).mean()
-
-print(cases.head())
-print("期間:", cases["date"].min().date(), "〜", cases["date"].max().date(), " 日数:", len(cases))
-print("最大の日別報告数:", int(cases["new_cases_japan"].max()), "人")
 ```
 
-- コードの補足：`rolling(7, center=True).mean()`：前後3日と当日の計7日を平均し，曜日による報告数の変動を平滑化する．
+列名・期間・欠損値を確認する．
 
+<!-- cell:inspect -->
+```python
+print(cases.head())
+print("期間:", cases["date"].min().date(), "〜", cases["date"].max().date())
+print(cases.isna().sum().to_string())
+```
+
+<!-- output:inspect -->
+```text
+        date  new_cases_japan  new_cases_saitama  new_cases_tokyo
+0 2020-01-16                1                  0                0
+1 2020-01-17                0                  0                0
+2 2020-01-18                0                  0                0
+3 2020-01-19                0                  0                0
+4 2020-01-20                0                  0                0
+期間: 2020-01-16 〜 2023-05-08
+date                 0
+new_cases_japan      0
+new_cases_saitama    0
+new_cases_tokyo      0
+```
+
+全国の2022年7〜9月の報告数を取り出す．
+
+<!-- cell:data_prepare -->
+```python
+wave = cases[(cases["date"] >= "2022-07-01") & (cases["date"] <= "2022-09-30")].copy()
+```
+
+報告日の順に日別人数を描く．
+
+<!-- cell:data_plot -->
 ```python
 fig, ax = plt.subplots(figsize=(9, 4))
-ax.plot(cases["date"], cases["new_cases_japan"], color="lightgray", linewidth=0.8, label="daily reported cases")
-ax.plot(cases["date"], cases["japan_7d"], color="black", linewidth=1.5, label="7-day centered mean")
-ax.set_title("日本の新型コロナウイルス感染症の新規陽性者数（日別報告値）")
-ax.set_xlabel("日付")
-ax.set_ylabel("新規陽性者数 [人/日]")
+ax.plot(wave["date"], wave["new_cases_japan"], color="black")
+ax.set_title("全国の報告日別新規陽性者数（2022年7〜9月）")
+ax.set_xlabel("報告日")
+ax.set_ylabel("日別の新規陽性者数 [人]")
 ax.grid(True)
-ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "covid_japan_daily.png", dpi=150)
+fig.savefig(FIGURE_DIR / "data.png", dpi=150)
 plt.show()
 ```
 
-図には，増加と減少からなる複数の流行が見られる．
-どの波も，増え始め，ピークを迎え，減っていく．
-波が起きる仕組みを，最も単純な形で式にしたものがSIRモデルである．
+![報告日別の新規陽性者数](figs/11/data.png)
 
-薄い灰色の線は曜日によって大きく上下している．
-週末は検査数が減り，週明けに報告がまとまるためで，これは感染の仕組みではなく観測の仕組みによる変動である．
-モデルと比べるときは，7日間の平均（黒い線）を使う．
+この波を考える出発点として，以下では仮想の集団の感染を計算する．報告数には検査・報告の遅れや報告される割合も関わるため，実測値への当てはめにはその過程の仮定が必要となる．
 
-```{tip} 報告数は感染者数ではない
-この表の数字は報告日別に集計された新規陽性者数である．
-感染した日でも発症した日でもなく，検査を受けなかった感染者は含まれない．
-第1回で区別した観測量と状態変数の違いが，ここでは特に大きい．
-今回の後半で，この違いをモデルに組み込む．
-```
+## 区画間移動とSIRモデル
 
-## 感染症の区画と状態遷移図
+### 仮定と方程式
 
-### 3つの区画
+- **閉じた集団**：対象期間中の出生・死亡・転入・転出を省略し，総人数を一定とする．
+- **接触**：集団が一様に混ざり，感染性を持つ人が感受性者と接触する頻度を，感受性者の割合に比例させる．
+- **移行**：感染した直後から感染性を持ち，一定の率で感染伝播に関与しない区画へ移る．移行後は対象期間中に再感染しないとする．
 
-集団の一人一人を，ある時刻にどの状態にあるかで3つに分ける．
-
-- $S(t)$：**感受性者**．まだ感染しておらず，感染する可能性がある人の数
-- $I(t)$：**感染者**．現在感染しており，他人に感染させる可能性がある人の数
-- $R(t)$：**回復者**．回復や隔離などによって感染伝播に関与しなくなり，対象期間中に再感染しない人の数．厳密には除去者の区画であり，本講義では回復者と表記する
-
-```{tip} 記号 $S$ の意味は第8回と異なる
-第8回では $S$ をタンクの貯留量の意味で使った．
-今回から $S$ は感受性者の数を表す．
-講義全体で記号は回ごとに一貫させているが，異なる回で同じ文字を別の意味に使う場合はこのように明記する．
-```
-
-人は $S \to I \to R$ の順に区画を移る．
-逆方向の移動はないと仮定する．
-
-```{mermaid}
-flowchart LR
-    S["S: 感受性者"] -->|"感染  βSI/N"| I["I: 感染者"]
-    I -->|"回復  γI"| R["R: 回復者"]
-```
-
-### モデルの仮定
-
-式を書く前に，仮定を言葉で並べる．
-
-1. 総人口 $N = S + I + R$ は一定である．出生，死亡，転入，転出は考えない
-2. 集団は一様に混ざっている．誰もが誰とでも同じ確率で接触する
-3. 感染者一人が単位時間あたりに他人と接触して感染させる回数は，相手が感受性者である割合 $S/N$ に比例する
-4. 感染者は一人あたり一定の率 $\gamma$ で回復・除去され，回復した人は再び感染しない
-5. 感染直後から感染性を持つと仮定し，感染から感染性獲得までの待ち時間を無視する．この待ち時間と，感染から発症までの潜伏期間は異なる
-
-どの仮定も現実と食い違う点を含む．
-食い違いが結果にどう現れるかを，あとで実データと比べながら考える．
-
-## SIRモデルの導出
-
-### 感染の流れ
-
-感染者一人が1日に接触する人数を $c$ 人，1回の接触で感染が起きる確率を $p$ とする．
-接触相手が感受性者である割合は $S/N$ なので，感染者一人が1日に新たに感染させる人数は $c\,p\,S/N$ である．
-感染者は $I$ 人いるから，集団全体で1日に新たに感染する人数は
+この仮定に対応する**SIRモデル**は，次の三本の式である．
 
 $$
-c\,p\,\frac{S}{N}\,I = \beta\,\frac{S\,I}{N},
-\qquad \beta = c\,p
+S'=-\beta SI/N,\qquad
+I'=\beta SI/N-\gamma I,\qquad
+R'=\gamma I.
 $$
 
-となる．
-$\beta$ を**感染率**と呼ぶ．単位は 1／日である．
-$c$ と $p$ を別々に決めることはできないので，積 $\beta$ を1つのパラメタとして扱う．
+- $t$ ：経過時間（日）．
+- $S(t)$ ：感受性者数（人）．感染する可能性がある人の数．第8回の貯留量とは別の記号の使い方である．
+- $I(t)$ ：感染性を持つ人数（人）．他の人へ感染させる可能性がある人の数．
+- $R(t)$ ：除去者数（人）．回復・隔離などにより感染伝播へ関与しない人の数．
+- $N=S+I+R$ ：一定の総人数（人）．
+- $\beta>0$ ：感染率（1/日）．全員が感受性者であるときの，感染性を持つ人一人あたりの新規感染の発生率．
+- $\gamma>0$ ：除去率（1/日）．感染性を持つ人が感染伝播に関与しなくなる率．一定率で除去される仮定の下では，感染性を持ち始めてから除去されるまでの平均時間である**平均感染性期間**は $1/\gamma$ 日となる．
 
-この人数が，1日あたりに $S$ から出て $I$ に入る．
+第10回と同様に積 $SI$ を使うが，感受性者の**割合**を $S/N$ としている．流れ $\beta SI/N$ は $S$ から出て $I$ に入り，流れ $\gamma I$ は $I$ から出て $R$ に入る．モデルの背景は[感染症の数理モデルの研究論文](https://www.nature.com/articles/s41592-020-0822-z)も参照できる．
 
-### 回復の流れ
+### 右辺の実装
 
-感染者一人あたりの回復・除去の瞬間的な率を一定値 $\gamma$ と仮定する．このとき $I$ から $R$ への移行率は $\gamma I$ となり，感染性を持つ期間の平均は $1/\gamma$ 日である．
-$\gamma$ を**回復率**と呼ぶ．単位は 1／日である．
-例えば平均感染性期間が7日なら $\gamma = 1/7 \approx 0.143$ である．
+````{note} 演習1：区画間移動の実装
 
-短い時間 $\Delta t$ に $I$ から $R$ に移行する人数は，$\gamma I(t)\Delta t$ で近似される．
+1. 各区画への流入・流出を確認して【】を埋め，<span style="color:red">右辺の関数を定義せよ</span>．
 
-### SIRモデル
-
-各区画の人数の変化率を，流入する移行率と流出する移行率の差として書けば，3本の式ができる．
-
-$$
-\begin{aligned}
-\frac{dS}{dt} &= -\beta\,\frac{S\,I}{N} \\
-\frac{dI}{dt} &= \beta\,\frac{S\,I}{N} - \gamma\,I \\
-\frac{dR}{dt} &= \gamma\,I
-\end{aligned}
-$$
-
-| 項 | 意味 | 単位 |
-| --- | --- | --- |
-| $\beta S I / N$ | 新規感染発生率．$S$ から $I$ への瞬間的な移行率 | 人／日 |
-| $\gamma I$ | 回復・除去の発生率．$I$ から $R$ への瞬間的な移行率 | 人／日 |
-| $\beta$ | 感染率．感染者一人が1日に，全員が感受性者だったとして感染させる人数 | 1／日 |
-| $\gamma$ | 回復率．平均感染性期間の逆数 | 1／日 |
-| $N$ | 総人口 | 人 |
-
-3本の式を足すと右辺は $0$ になる．
-
-$$
-\frac{dS}{dt} + \frac{dI}{dt} + \frac{dR}{dt} = 0
-\quad\Longrightarrow\quad
-S(t) + I(t) + R(t) = N
-$$
-
-区画の間を移るだけで人は消えないという仮定1が，式の形として保証されている．
-数値計算の結果でもこの関係が保たれているかを，あとで確かめる．
-
-```{tip} 各項の符号を確認する
-$S$ の式には負の項しかない．感受性者は減るだけである．
-$R$ の式には正の項しかない．回復者は増えるだけである．
-$I$ の式には入る流れと出る流れの両方があり，$\beta S I / N > \gamma I$ のとき増え，逆のとき減る．
-つまり，感染者数が増えるか減るかは $\beta S / N$ と $\gamma$ の大小で決まる．
-この観察が，あとで出てくる基本再生産数の意味につながる．
-```
-
-## Pythonによる実装
-
-第10回と同じく，状態変数をまとめた配列`state`を受け取り，3つの変化率をリストで返す関数を書く．
+移行する人数の率を先に計算し，三つの変化率を返す．
 
 ```python
 def sir_rhs(t, state, beta, gamma, N):
-    """SIRモデルの右辺．state = [S, I, R] を受け取り，[dS/dt, dI/dt, dR/dt] を返す．"""
     S, I, R = state
-    new_infections = beta * S * I / N    # 感染の流れ [人/日]
-    recoveries = gamma * I               # 回復の流れ [人/日]
-    return [-new_infections, new_infections - recoveries, recoveries]
+    infection = beta * S * I / N
+    removal = gamma * I
+    return 【S・I・Rの変化率を順に並べたリスト】
 ```
 
-架空の10万人の集団で，最初に10人の感染者がいる場合を計算する．
+````
 
+````{visible-answer} 演習1の解答例
+
+同じ流れを，移動元では負，移動先では正として書く．
+
+<!-- cell:rhs -->
 ```python
-# 総人口とパラメタ
-N = 100000.0     # 総人口 [人]
-beta = 0.3       # 感染率 [1/日]
-gamma = 0.1      # 回復率 [1/日]（平均感染性期間 10日）
-
-# 初期条件
-I0 = 10.0
-R0_init = 0.0
-S0 = N - I0 - R0_init
-state0 = [S0, I0, R0_init]
-
-# 計算区間
-t_span = (0.0, 200.0)
-t_eval = np.arange(0.0, 201.0)     # 1日ごとに出力
-
-sol = solve_ivp(sir_rhs, t_span, state0, t_eval=t_eval, args=(beta, gamma, N))
-S, I, R = sol.y
-
-print("成功したか:", sol.success)
-print(f"感染者数のピーク: {I.max():.0f} 人（{int(t_eval[I.argmax()])} 日目）")
-print(f"200日後の回復者数: {R[-1]:.0f} 人（総人口の {100 * R[-1] / N:.1f}%）")
-print(f"S + I + R - N の最大のずれ: {np.max(np.abs(S + I + R - N)):.2e} 人")
+def sir_rhs(t, state, beta, gamma, N):
+    S, I, R = state
+    infection = beta * S * I / N
+    removal = gamma * I
+    return [-infection, infection - removal, removal]
 ```
 
-最後の行が保存則の数値的な確認である．
-ずれは $10^{-10}$ 人程度で，計算機の丸め誤差の範囲に収まっている．
-もしここが大きな値になったら，右辺の関数の符号か項の書き忘れを疑う．
+````
 
+## 数値計算と増減の条件
+
+### 計算関数と初期条件
+
+総人数・係数・初期の感染者数と除去者数から，感受性者数を求めて計算する．
+
+初期値を三つ並べ，数値解の3行を返す．
+
+<!-- cell:simulate_function -->
 ```python
-fig, ax = plt.subplots(figsize=(8, 4.5))
-ax.plot(sol.t, S, label="S: susceptible")
-ax.plot(sol.t, I, label="I: infectious")
-ax.plot(sol.t, R, label="R: recovered")
-ax.set_title(f"SIRモデル（N = {N:.0f}, beta = {beta}, gamma = {gamma}, I0 = {I0:.0f}）")
+def simulate_sir(beta, gamma, N, I0, R_initial, t_eval):
+    S_initial = N - I0 - R_initial
+    sol = solve_ivp(sir_rhs, (t_eval[0], t_eval[-1]),
+                    [S_initial, I0, R_initial], t_eval=t_eval,
+                    args=(beta, gamma, N), rtol=1e-8, atol=1e-7)
+    return sol.y
+```
+
+- **コードの補足**：戻り値は3行の配列で，各行が時刻順の`S,I,R`に対応する．初期人数はすべて0以上になるよう設定する．
+
+仮想の10万人の集団を160日間計算する．
+
+<!-- cell:base -->
+```python
+N = 100000.0
+beta, gamma = 0.3, 0.1
+I0, R_initial = 100.0, 0.0
+t_eval = np.arange(161, dtype=float)
+S, I, R = simulate_sir(beta, gamma, N, I0, R_initial, t_eval)
+print(f"感染者数の最大値: {I.max():.0f} 人")
+print(f"総人数の最大のずれ: {np.max(np.abs(S + I + R - N)):.2e} 人")
+```
+
+<!-- output:base -->
+```text
+感染者数の最大値: 30062 人
+総人数の最大のずれ: 5.82e-11 人
+```
+
+三本の式を足すと $S'+I'+R'=0$ となるため， $S+I+R=N$ が保たれる．数値解でもそのずれを確認した．
+
+三つの区画の人数を同じ時間軸に描く．
+
+<!-- cell:base_plot -->
+```python
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_eval, S, color="gray", label="感受性者 S")
+ax.plot(t_eval, I, color="tab:blue", label="感染性を持つ人 I")
+ax.plot(t_eval, R, color="tab:orange", label="除去者 R")
+ax.set_title("SIRモデルの三つの区画")
 ax.set_xlabel("経過時間 [日]")
 ax.set_ylabel("人数 [人]")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "sir_basic.png", dpi=150)
+fig.savefig(FIGURE_DIR / "base.png", dpi=150)
 plt.show()
 ```
 
-感染者数 $I$ は最初ゆっくり増え，加速し，ピークを過ぎると減る．
-一方で，200日後にも感受性者が約6%残っている．
-流行は，全員が感染する前に自然に終わる．
-感染者が減るのは，感受性者が減って新しい感染が起きにくくなるためである．
+![SIRモデルの三つの区画](figs/11/base.png)
 
-同じ条件で複数のシミュレーションを行うために，計算と要約を関数にまとめる．
+### 基本再生産数と感染者数の増減
 
-```python
-def run_sir(beta, gamma, N, I0, t_end=200.0):
-    """SIRモデルを解き，時刻，S，I，R の配列を返す．"""
-    t_eval = np.arange(0.0, t_end + 1.0)
-    sol = solve_ivp(sir_rhs, (0.0, t_end), [N - I0, I0, 0.0], t_eval=t_eval, args=(beta, gamma, N))
-    return sol.t, sol.y[0], sol.y[1], sol.y[2]
+- **基本再生産数** $\mathcal R_0$ ：全員が感受性者である集団で，一人の感染者が感染性を失うまでに生む新規感染者数の期待値．このモデルでは感染の発生率と平均感染性期間の積 $\beta/\gamma$ である．
+- **実効再生産数** $\mathcal R_{\mathrm{eff}}(t)$ ：その時刻の感受性者の割合を反映した $\mathcal R_0 S(t)/N$ ．
 
+$$
+I'=\gamma I\left(\mathcal R_0\frac{S}{N}-1\right).
+$$
 
-def summarize_sir(t, S, I, R, N):
-    """ピークの日，ピークの感染者数，最終的な回復者の割合を返す．"""
-    return int(t[I.argmax()]), I.max(), R[-1] / N
+ $I>0$ では $\mathcal R_{\mathrm{eff}}>1$ なら増加，1未満なら減少する． $\mathcal R_0$ は初期除去者数の記号とは区別し，コードでは`reproduction`とする．
+
+````{note} 演習2：感染率の変更
+
+1. 本文の感染率を0.15（1/日）へ変更し，他の条件を固定せよ．結果を`S_low,I_low,R_low`へ保存し，基本条件の`I`と重ねた<span style="color:red">比較図を出力せよ</span>．
+2. 基本条件と変更後の<span style="color:red">基本再生産数を出力せよ</span>．
+
+````
+
+````{visible-answer} 演習2の解答例
+
+感染率のみを変え，本文の計算関数を呼ぶ．
+
+<!-- cell:ex2_calc -->
+```{code-block} python
+:emphasize-lines: 1
+:class: code-focus
+
+beta_low = 0.15
+S_low, I_low, R_low = simulate_sir(beta_low, gamma, N, I0, R_initial, t_eval)
 ```
 
-````{note} 演習1：感染率 $\beta$ を変える
+感染性を持つ人数を重ねて比較する．
 
-次のコードを実行し，`README.md`の表に結果を記録せよ．
-
+<!-- cell:ex2_plot -->
 ```python
-fig, ax = plt.subplots(figsize=(8, 4.5))
-for beta_trial in [0.2, 0.3, 0.4, 0.6]:
-    t, S, I, R = run_sir(beta_trial, gamma, N, I0)
-    peak_day, peak_I, final_R = summarize_sir(t, S, I, R, N)
-    print(f"beta = {beta_trial:.1f}: ピーク {peak_day:3d} 日目，{peak_I:7.0f} 人，最終回復者割合 {100 * final_R:5.1f}%")
-    ax.plot(t, I, label=f"beta = {beta_trial}")
-ax.set_title(f"感染率 beta による感染者数 I(t) の比較（gamma = {gamma}）")
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_eval, I, color="tab:blue", label="基本条件")
+ax.plot(t_eval, I_low, color="tab:orange", linestyle="--", label="変更後")
 ax.set_xlabel("経過時間 [日]")
-ax.set_ylabel("感染者数 [人]")
+ax.set_ylabel("感染性を持つ人数 [人]")
+ax.set_title("感染率による流行の違い")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "sir_vary_beta.png", dpi=150)
+fig.savefig(FIGURE_DIR / "exercise2.png", dpi=150)
 plt.show()
 ```
 
-1. $\beta$ を大きくすると，ピークの時刻，ピークの高さ，最終的に感染した人の割合はそれぞれどう変わるか．
-2. $\beta = 0.2$ と $\beta = 0.6$ では，最終的に感染しなかった人の割合がどれだけ違うか．
-3. 現実の対策（マスク，接触機会の削減）は，モデルのどのパラメタを変えることに対応するか．
-````
+![感染率を変えた場合](figs/11/exercise2.png)
 
-````{note} 演習2：回復率 $\gamma$ を変える
+感染率を除去率で割り，基本再生産数を求める．
 
-演習1のコードを参考に，$\beta = 0.3$ を固定して $\gamma$ を`0.05, 0.1, 0.15, 0.25`と変え，同じ表を作る．
-
-1. $\gamma$ を大きくする（平均感染性期間を短くする）と，流行はどう変わるか．
-2. $\gamma = 0.25$ のとき，$\beta / \gamma$ の値はいくらか．感染者数は増えるか減るか．
-3. $\beta = 0.3, \gamma = 0.1$ と $\beta = 0.6, \gamma = 0.2$ を比べる．$\beta / \gamma$ は同じだが，流行の形は同じか．
-````
-
-````{note} 演習3：初期感染者数 $I_0$ を変える
-
-$\beta = 0.3$，$\gamma = 0.1$ を固定し，$I_0$ を`1, 10, 100, 1000`と変える．
-
-1. $I_0$ を10倍にすると，ピークの時刻はどれだけ早まるか．ピークの高さはどれだけ変わるか．
-2. 他のパラメタを固定して初期感染者数を小さくした場合，ピーク時刻・ピーク値・最終規模はそれぞれどの程度変わるか．
-````
-
-```{visible-answer} 演習1〜3の解答例
-- $\beta$ を0.3から0.4に上げると，ピークは50日目から35日目に早まり，高さは約3.0万人から約4.0万人に上がる．最終的な回復者割合は94%から98%に上がる．
-- $\gamma$ を0.1から0.15に上げると，ピークは61日目に遅れ，高さは約1.5万人に下がり，最終回復者割合は80%に下がる．$\gamma = 0.25$ では $\beta / \gamma = 1.2$ で流行は起きるが小さい．$\gamma = 0.3$ 以上では $\beta / \gamma \le 1$ となり，感染者数は最初から減る．
-- $\beta = 0.6, \gamma = 0.2$ は $\beta = 0.3, \gamma = 0.1$ と同じ最終回復者割合になるが，すべてが2倍の速さで進む．$\beta / \gamma$ は流行の大きさを，$\beta$ と $\gamma$ の絶対値は速さを決める．
-- $I_0$ を10人から100人にすると，ピークは50日目から38日目に早まるが，高さと最終回復者割合はほとんど変わらない．今回のように $I_0/N$ が十分小さい範囲では，規模の変化に比べてピーク時刻の変化が顕著である．一般には $I_0$ を変えるとピーク値と最終規模も変わる．
+<!-- cell:ex2_report -->
+```python
+print(f"基本条件の基本再生産数: {beta / gamma:.1f}")
+print(f"変更後の基本再生産数: {beta_low / gamma:.1f}")
 ```
 
-### 基本再生産数の意味
-
-演習の結果は，$\beta / \gamma$ という比で整理できる．
-この比を**基本再生産数**と呼び，$R_0$ と書く．
-
-$$
-R_0 = \frac{\beta}{\gamma}
-$$
-
-意味は次のとおりである．
-感染者一人は1日に $\beta$ 人（全員が感受性者なら）に感染させ，平均 $1/\gamma$ 日間感染力を持つ．
-したがって，全員が感受性者の集団に感染者一人が入ったとき，その人が感染させる人数の平均が $\beta \times 1/\gamma = R_0$ である．
-
-- $S(0)/N\approx1$ の場合，$R_0>1$ なら初期に感染者数が増加し得る
-- 厳密には，$I(0)>0$ のもとで $R_0S(0)/N>1$ なら初期に増加し，$R_0S(0)/N<1$ なら減少する
-
-このモデルでは，時刻 $t$ の実効再生産数を $R_{\mathrm{eff}}(t)=R_0S(t)/N$ と定義する．
-$I(t)>0$ の場合，$I'(t)=\gamma(R_{\mathrm{eff}}(t)-1)I(t)$ なので，増加から減少に転じるピークでは $R_{\mathrm{eff}}(t)=1$ となる．
-$\beta = 0.3$，$\gamma = 0.1$ なら $R_0 = 3$ で，$S/N = 1/3$ になったときにピークを迎える．
-
-```{tip} 基本再生産数はモデルと接触条件に依存する
-$R_0$ はモデルのパラメタから決まる量であり，ウイルスだけの性質ではない．
-接触の頻度 $c$ は社会の状況によって変わるから，同じ病原体でも $R_0$ は集団や時期によって変わる．
-報告データから推定される実効再生産数と比較する際は，感染から報告までの遅れや接触条件の時間変化を含め，推定に用いたモデルの定義を確認する必要がある．
+<!-- output:ex2_report -->
+```text
+基本条件の基本再生産数: 3.0
+変更後の基本再生産数: 1.5
 ```
+
+````
 
 ## 観測量と状態変数の対応
 
-ここまでの図では感染者数 $I(t)$ を描いた．
-しかし，冒頭で読み込んだデータは報告日別の新規陽性者数である．
-これはモデルのどの量に対応するか．
+### 日別の新規感染者数
 
-$S$ から $I$ への瞬間的な移行率，すなわち**新規感染発生率**は
+**感染性を持つ人数** $I(t)$ と，**一日の間に新しく感染した人数**は，異なる量である．モデルの瞬間的な新規感染発生率は $c(t)=\beta S(t)I(t)/N$（人/日）である．時刻 $t_i$ から1日間の新規感染者数を $D_i$（人）とすると，
 
 $$
-c(t) = \beta\,\frac{S(t)\,I(t)}{N}
-\qquad [\text{人／日}]
+D_i=\int_{t_i}^{t_i+1}c(u)\,du=S(t_i)-S(t_i+1)
 $$
 
-である．
-$I(t)$ はその時刻に感染性を持つ人数（人）であり，$c(t)$ は単位時間あたりの新規感染の発生率（人／日）である．1日の新規感染者数は $\int_t^{t+1}c(s)\,ds=S(t)-S(t+1)$ で与えられる．
-以下のコードでは $c(t_i)\times1$日で日別人数を近似する．両者は単位もピークの時刻も異なる．
+となる．添字 $i$ は日区間の番号， $u$ は積分の変数である．1日刻みの数値解の隣接差から，この日別人数を求められる．
 
+隣り合う日の感受性者数の差を取り，日区間の中央に配置する．
+
+<!-- cell:incidence -->
 ```python
-def daily_new_infections(t, S, I, beta, N):
-    """SIRモデルの解から，1日あたりの新規感染者数 beta * S * I / N を計算する．"""
-    return beta * S * I / N
-
-
-t, S, I, R = run_sir(beta, gamma, N, I0)
-new_inf = daily_new_infections(t, S, I, beta, N)
-
-print(f"I(t) のピーク:           {int(t[I.argmax()])} 日目，{I.max():.0f} 人")
-print(f"新規感染者数のピーク:    {int(t[new_inf.argmax()])} 日目，{new_inf.max():.0f} 人/日")
-print(f"200日間の新規感染の合計: {new_inf.sum():.0f} 人（最終的な R = {R[-1]:.0f} 人）")
+daily = S[:-1] - S[1:]
+t_daily = t_eval[:-1] + 0.5
+print(f"モデルの日別新規感染者数の最大値: {daily.max():.0f} 人")
 ```
 
-```python
-fig, ax = plt.subplots(figsize=(8, 4.5))
-ax.plot(t, I, label="I(t): currently infectious [persons]")
-ax.plot(t, new_inf, linestyle="--", label="new infections per day [persons/day]")
-ax.set_title("状態変数 I(t) と観測量に対応する1日あたりの新規感染者数")
-ax.set_xlabel("経過時間 [日]")
-ax.set_ylabel("人数 [人]・1日あたりの人数 [人/日]")
-ax.grid(True)
-ax.legend()
-fig.tight_layout()
-fig.savefig(FIGURE_DIR / "sir_I_vs_incidence.png", dpi=150)
-plt.show()
+- **コードの補足**：`S[:-1]`と`S[1:]`は，日区間の始めと終わりを対応させる．161時点の状態から160日区間の人数を求める．
+
+<!-- output:incidence -->
+```text
+モデルの日別新規感染者数の最大値: 4146 人
 ```
 
-新規感染者数のピークは $I(t)$ のピークより早い．
-累積新規感染者数は $S(0)-S(T)=I(T)+R(T)-I(0)-R(0)$ である．終了時の感染者数と初期感染者数が累積人数に比べて小さければ，回復者数の増加と近い値になる．コードの単純和はこの積分の近似であり，端点の扱いによる誤差も含む．
+````{note} 演習3：状態変数と日別人数
 
-公開データと比べるときは，$I(t)$ ではなく $c(t)$ をモデルの出力として使う．
-このように，状態変数から観測量を計算する式を**観測モデル**と呼ぶ．
-本当は，報告されるのは感染者の一部だけであり，感染から報告まで数日の遅れもある．
-今回は新規感染者はすべて感染当日に報告され，日別の発生数を代表時刻の発生率で近似するという観測モデルを置き，改良は発展課題で扱う．
+1. 本文の描画コードを使い，上段に`t_eval,I`，下段に`t_daily,daily`を描く<span style="color:red">2段の比較図を出力せよ</span>．
+2. 冒頭の報告日別データに対応させるべきモデルの量を，<span style="color:red">状態変数との違いを含めて2文程度で説明せよ</span>．
 
-## オープンデータとの比較：第7波への当てはめ
-
-### 当てはめ期間の選択
-
-複数の波が重なった全期間に単純なSIRモデルを当てることはできない．
-1つの波だけを切り出す．
-ここでは2022年夏の第7波（2022年7月1日〜9月30日，92日間）を使う．
-この期間は増加から減少までが1つの山として比較的きれいに現れている．
-
-```python
-wave_start, wave_end = "2022-07-01", "2022-09-30"
-wave = cases[(cases["date"] >= wave_start) & (cases["date"] <= wave_end)].reset_index(drop=True)
-
-y_obs = wave["japan_7d"].to_numpy()                 # 観測値：7日平均の新規報告数 [人/日]
-t_obs = np.arange(len(y_obs), dtype=float)          # 0日目 = 2022-07-01
-
-print("日数:", len(y_obs))
-print(f"観測のピーク: {y_obs.max():.0f} 人/日（{wave['date'][y_obs.argmax()].date()}）")
-print(f"期間の初日: {y_obs[0]:.0f} 人/日，最終日: {y_obs[-1]:.0f} 人/日")
-```
-
-### 当てはめの手順
-
-第7回と同じく，観測値とモデル出力の差を残差ベクトルとして`least_squares`に渡す．
-モデル出力は観測モデル $c(t) = \beta S I / N$ である．
-
-```python
-def simulate_new_infections(beta, gamma, N, I0, t_eval):
-    """パラメタと初期感染者数から，各日の新規感染者数 [人/日] を計算する．"""
-    sol = solve_ivp(sir_rhs, (t_eval[0], t_eval[-1]), [N - I0, I0, 0.0], t_eval=t_eval, args=(beta, gamma, N), rtol=1e-6)
-    S, I, R = sol.y
-    return beta * S * I / N
-```
-
-### 総人口を固定したパラメタ推定
-
-まず素直に，日本の総人口約1.25億人を $N$ とし，$\beta$，$\gamma$，$I_0$ の3つを推定してみる．
-
-```python
-N_japan = 1.25e8
-
-
-def residuals_naive(params):
-    beta_p, gamma_p, I0_p = params
-    return simulate_new_infections(beta_p, gamma_p, N_japan, I0_p, t_obs) - y_obs
-
-
-result_naive = least_squares(residuals_naive, x0=[0.5, 0.2, 1e5], bounds=([0.01, 0.01, 1.0], [5.0, 2.0, 1e7]))
-beta_n, gamma_n, I0_n = result_naive.x
-y_naive = simulate_new_infections(beta_n, gamma_n, N_japan, I0_n, t_obs)
-rmse_naive = np.sqrt(np.mean((y_naive - y_obs) ** 2))
-
-print(f"beta = {beta_n:.3f} /日,  gamma = {gamma_n:.3f} /日（平均感染性期間 {1 / gamma_n:.1f} 日）")
-print(f"R0 = beta/gamma = {beta_n / gamma_n:.3f},  I0 = {I0_n:.0f} 人")
-print(f"RMSE = {rmse_naive:.0f} 人/日")
-```
-
-当てはまりの数字だけ見れば悪くない．
-しかし推定値は，平均感染性期間が1日足らず，$R_0$ が1.05という，現実離れしたものになる．
-1.25億人の集団では $S/N$ の変化が小さい．今回の推定では $\beta$ と $\gamma$ がともに大きく，かつ近い値となり，$S/N$ の小さな変化に伴って $I'(t)=(\beta S/N-\gamma)I$ の符号が変わることで増加と減少を再現している．この結果だけから，他のパラメタの組が存在しないとは結論できない．
-データに合う値が，現象として意味のある値とは限らない．
-これは第5回で触れた識別可能性の問題でもある．
-
-### 回復率を固定した実効的な集団の大きさの推定
-
-回復率については，モデルの外から情報がある．
-ここでは計算例として平均感染性期間を7日と仮定し，$\gamma=1/7$／日に固定する．実際の分析では対象の病原体・期間・集団に対応する資料を示し，固定値を変えた感度分析も行う．
-その代わり，観測された流行曲線を近似するための有効集団サイズを $N_{\mathrm{eff}}$ という未知のパラメタにする．
-全国民が一様に混ざっているという仮定2が成り立たないことを，$N$ を小さくすることで粗く補うわけである．
-
-```python
-gamma_fixed = 1.0 / 7.0
-
-
-def residuals_sir(params):
-    beta_p, N_eff_p, I0_p = params
-    return simulate_new_infections(beta_p, gamma_fixed, N_eff_p, I0_p, t_obs) - y_obs
-
-
-result_sir = least_squares(
-    residuals_sir,
-    x0=[0.3, 1e7, 2e5],
-    bounds=([0.01, 1e5, 1.0], [3.0, N_japan, 1e7]),
-    x_scale=[0.1, 1e6, 1e5],
-)
-beta_hat, N_eff_hat, I0_hat = result_sir.x
-y_sir = simulate_new_infections(beta_hat, gamma_fixed, N_eff_hat, I0_hat, t_obs)
-rmse_sir = np.sqrt(np.mean((y_sir - y_obs) ** 2))
-
-print(f"beta = {beta_hat:.4f} /日,  gamma = {gamma_fixed:.4f} /日（固定）")
-print(f"R0 = {beta_hat / gamma_fixed:.2f}")
-print(f"N_eff = {N_eff_hat:.3e} 人（総人口の {100 * N_eff_hat / N_japan:.1f}%）,  I0 = {I0_hat:.0f} 人")
-print(f"RMSE = {rmse_sir:.0f} 人/日")
-print(f"モデルのピーク: {y_sir.max():.0f} 人/日（{wave['date'][y_sir.argmax()].date()}），観測のピーク: {wave['date'][y_obs.argmax()].date()}")
-```
-
-`x_scale`は，パラメタの桁が大きく違うときに最適化を安定させるための目安である．
-推定された $\beta$ は約0.22／日で，$R_0 \approx 1.5$ になる．
-$N_{\mathrm{eff}}$ は約2100万人，総人口の17%程度である．
-
-```python
-fig, axes = plt.subplots(2, 1, figsize=(9, 7), sharex=True)
-
-axes[0].plot(wave["date"], y_obs, color="black", marker="o", markersize=3, linestyle="none", label="observed (7-day mean)")
-axes[0].plot(wave["date"], y_naive, linestyle=":", label=f"SIR, N = 1.25e8, beta, gamma free (RMSE {rmse_naive:.0f})")
-axes[0].plot(wave["date"], y_sir, linestyle="-", label=f"SIR, gamma = 1/7, N_eff estimated (RMSE {rmse_sir:.0f})")
-axes[0].set_title("日本の第7波：観測値とSIRモデル（2022年7〜9月）")
-axes[0].set_ylabel("新規陽性者数 [人/日]")
-axes[0].grid(True)
-axes[0].legend()
-
-axes[1].plot(wave["date"], y_obs - y_sir, marker="o", markersize=3, linestyle="-")
-axes[1].axhline(0, color="gray")
-axes[1].set_title("残差：観測値−SIRモデル（gamma = 1/7）")
-axes[1].set_xlabel("日付")
-axes[1].set_ylabel("残差 [人/日]")
-axes[1].grid(True)
-
-fig.tight_layout()
-fig.savefig(FIGURE_DIR / "covid_wave7_sir_fit.png", dpi=150)
-plt.show()
-```
-
-上の図で2つの当てはめはほとんど重なるが，パラメタの意味はまったく違う．
-下の残差の図を見ると，モデルは観測より早くピークを迎え，8月後半から9月にかけては観測のほうが多い．
-残差の符号が期間ごとに偏ることは，モデル構造や観測過程を再検討する根拠となる．ただし，7日移動平均の処理自体も隣接する観測値の相関を生むため，偏りだけから原因を断定できない．
-何が足りないかを次に考える．
-
-````{note} 演習4：観測モデルの仮定を確認する
-
-1. `cases["new_cases_japan"]`（7日平均をとる前の値）で同じ当てはめを行い，RMSEがどう変わるかを記録せよ．7日平均による曜日変動の低減とピークの平滑化が比較に与える影響を`README.md`に記せ．
-2. `wave_start`を`"2022-06-20"`に変えて当てはめ直し，$\beta$，$N_{\mathrm{eff}}$，$R_0$ がどれだけ変わるかを記録せよ．波の切り出し方で推定値が変わることは，何を意味するか．
-3. 推定された $N_{\mathrm{eff}}$ が総人口より大幅に小さいことを，モデルの5つの仮定のうちどれと関係づけて説明できるか．
 ````
 
-## モデルの限界と改善の問い
+````{visible-answer} 演習3の解答例
 
-当てはめの結果は，SIRモデルに足りないものを教えてくれる．
+人数の意味を混同しないよう，状態と日別人数を別の段に表示する．
 
-- **報告の遅れと報告率**．感染から報告まで数日かかり，検査を受けない感染者もいる．観測モデルに遅れと報告率 $\rho$ を入れる必要がある
-- **一様混合の仮定**．全国民が一様に接触しているわけではない．$N_{\mathrm{eff}}$ が総人口より小さいことは一様混合の仮定の不足と整合し得るが，報告率や初期免疫などの影響とも区別する必要がある
-- **行動の変化**．流行が報道されると人々は接触を減らし，$\beta$ が時間とともに下がる．ピーク後に観測が減りにくいのは，逆に対策が緩んだ影響かもしれない
-- **免疫の減衰と再感染**．回復者が再び感受性者に戻る流れ（$R\to S$）は複数の流行を表す拡張の一つである．感染率の時間変化や外部からの感染者流入も候補となる
-- **感染から感染性獲得までの期間**（latent period）．この待ち時間を区画 $E$ で表すのがSEIRモデルである．感染から発症までの潜伏期間（incubation period）とは区別する
+<!-- cell:ex3_plot -->
+```python
+fig, axes = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
+axes[0].plot(t_eval, I, color="tab:blue")
+axes[0].set_ylabel("感染性を持つ人数 [人]")
+axes[0].set_title("状態変数と日別の新規感染者数")
+axes[1].plot(t_daily, daily, color="tab:orange")
+axes[1].set_ylabel("日別新規感染者数 [人]")
+axes[1].set_xlabel("経過時間 [日]")
+for ax in axes:
+    ax.grid(True)
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "exercise3.png", dpi=150)
+plt.show()
+```
 
-残差の特徴を示し，対応する仮定の変更によって残差が減少するかを検証することが，第12回のモデルの発展につながる．
+![状態変数と日別人数の比較](figs/11/exercise3.png)
 
+**2．対応**：日別の新規陽性者数に対応させる出発点は，モデルの新規感染者数である．感染性を持つ人数`I`はその時刻の状態であり，日別の新規人数とは区別し，さらに検査や報告の過程を観測モデルに加える必要がある．
+
+````
 
 ## まとめ
 
-- SIRモデル：感染と回復による区画間の移動を表し，$S+I+R=N$が保たれることを確認する．
-- パラメタの解釈：$\beta$と$\gamma$から基本再生産数$R_0=\beta/\gamma$を求め，初期の増加条件$R_0S(0)/N>1$を確認する．
-- 観測モデル：新規陽性者数を，報告率や遅れを介して新規感染の発生数に対応させる．
-- 次回：今回の関数と第7波のデータを再利用し，残差・検証期間の誤差・推定値の意味からモデルの改善を検討する．
-
-```{dropdown} 復習用の確認事項
-
-1. SIRモデルの3本の式を，区画間の流入率と流出率を使って，式を見ずに説明せよ．
-2. 基本再生産数 $R_0 = \beta / \gamma$ の意味を説明し，$R_0 > 1$ のときと $R_0 < 1$ のときで何が違うかを述べよ．
-3. 公開される新規陽性者数は，SIRモデルのどの量に対応するか．$I(t)$ と何が違うかを説明せよ．
-4. 総人口を $N$ にして $\beta$ と $\gamma$ を推定したとき，当てはまりは良いのに推定値が現実離れした．このことから，パラメタ推定について何を学ぶべきか．
-```
+- **区画の収支**：人が移る流れを，移動元と移動先で同じ大きさ・逆の符号で記述する．
+- **増減の条件**：感染者数の増減は，基本再生産数と残る感受性者の割合で決まる．
+- **観測モデル**：状態変数と日別の新規人数を区別し，観測データの集計方法に対応させる．
 
 ## 課題
 
-````{warning} 課題1：別の波，別の地域への当てはめ
+````{warning} 課題1：平均感染性期間の変更
 
-次の2つのうち1つを選び，本文と同じ手順（7日平均，$\gamma = 1/7$ 固定，$\beta$，$N_{\mathrm{eff}}$，$I_0$ の推定）で当てはめを行え．
+1. 平均感染性期間を5日に変更し，感染率は本文の0.3（1/日）に固定せよ．除去率を`gamma_short`へ保存し，<span style="color:red">基本再生産数を出力せよ</span>．
+2. 結果を`S_short,I_short,R_short`へ保存し，演習2の描画を使って，<span style="color:red">本文の感染者数との比較図を出力せよ</span>．
 
-- 第8波：`cases["japan_7d"]`の2022年11月1日〜2023年1月31日
-- 埼玉県の第7波：`cases["new_cases_saitama"]`に7日平均をとり，2022年7月1日〜9月30日
-
-1. 推定された $\beta$，$R_0$，$N_{\mathrm{eff}}$，RMSEを表にし，本文の第7波（全国）の結果と並べる．
-2. 観測値，モデル，残差の図を作成し，`reports/figures/`に保存せよ．
-3. 残差の時系列に偏りがあれば，どの期間にどの向きに偏っているかを記せ．
 ````
 
-````{warning} 課題2：観測量と状態変数
+````{visible-answer} 課題1の解答例
 
-次の問いに300字程度で答えよ．
+平均感染性期間の逆数を除去率に使う．
 
-報告日別の新規陽性者数が減少に転じたとき，モデルの $I(t)$ もその日に減り始めていると言えるか．
-新規感染者数 $\beta S I / N$ と $I(t)$ の関係，感染から報告までの遅れ，報告率の3点を踏まえて説明せよ．
-また，全数把握が終了した2023年5月以降に同じモデルを当てようとすると，観測モデルの何が変わるかを述べよ．
+<!-- cell:hw1_calc -->
+```{code-block} python
+:emphasize-lines: 1
+:class: code-focus
+
+gamma_short = 1 / 5
+print(f"基本再生産数: {beta / gamma_short:.1f}")
+S_short, I_short, R_short = simulate_sir(beta, gamma_short, N, I0, R_initial, t_eval)
+```
+
+<!-- output:hw1_calc -->
+```text
+基本再生産数: 1.5
+```
+
+演習2の変更後の系列を置き換えて比較する．
+
+<!-- cell:hw1_plot -->
+```python
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_eval, I, color="tab:blue", label="基本条件")
+ax.plot(t_eval, I_short, color="tab:orange", linestyle="--", label="変更後")
+ax.set_xlabel("経過時間 [日]")
+ax.set_ylabel("感染性を持つ人数 [人]")
+ax.set_title("平均感染性期間を5日とした場合")
+ax.grid(True)
+ax.legend()
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "homework1.png", dpi=150)
+plt.show()
+```
+
+![平均感染性期間の変更](figs/11/homework1.png)
+
+````
+
+### 課題2の準備：初期の免疫の扱い
+
+初めから感染伝播に関与せず，再感染しない人を $R(0)$ に含める仮定を置く． $S(0)=N-I(0)-R(0)$ なので，本文の計算関数は初期除去者数を変えるだけでこの条件を扱える．
+
+````{warning} 課題2：初めから免疫を持つ人の導入
+
+1. 本文の係数と総人数を固定し，初期除去者数を80000人に変えよ．結果を`S_immune,I_immune,R_immune`へ保存し，<span style="color:red">基本条件の感染者数と重ねた図を出力せよ</span>．
+2. 計算開始時の実効再生産数を式から求め，<span style="color:red">感染者数の初期の増減を理由とともに説明せよ</span>．
+
+````
+
+````{visible-answer} 課題2の解答例
+
+初期除去者数だけを変更する．
+
+<!-- cell:hw2_calc -->
+```{code-block} python
+:emphasize-lines: 1
+:class: code-focus
+
+R_immune_initial = 80000.0
+S_immune, I_immune, R_immune = simulate_sir(beta, gamma, N, I0, R_immune_initial, t_eval)
+reproduction_initial = (beta / gamma) * S_immune[0] / N
+print(f"初期の実効再生産数: {reproduction_initial:.3f}")
+```
+
+<!-- output:hw2_calc -->
+```text
+初期の実効再生産数: 0.597
+```
+
+演習2の図と同じ方法で，初期条件の違いを重ねる．
+
+<!-- cell:hw2_plot -->
+```python
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_eval, I, color="tab:blue", label="基本条件")
+ax.plot(t_eval, I_immune, color="tab:orange", linestyle="--", label="変更後")
+ax.set_xlabel("経過時間 [日]")
+ax.set_ylabel("感染性を持つ人数 [人]")
+ax.set_title("初期除去者数を8万人とした場合")
+ax.grid(True)
+ax.legend()
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "homework2.png", dpi=150)
+plt.show()
+```
+
+![初期免疫の仮定による違い](figs/11/homework2.png)
+
+**2．増減**：初期の実効再生産数は0.597で1未満なので，感染者数は計算開始時から減少する．これは，初期感受性者数が19900人となり，感染による流入より除去による流出が大きくなるためである．
+
 ````
 
 ### 提出先・期限
 
-- 提出場所：WebClass「第11回課題」
-- 提出物：
-  - `README.md`
-  - Notebookファイル`sir_model.ipynb`
-- 提出期限：2026年12月19日(土)23:59
+- 提出場所：WebClass「第11回課題」．
+- 提出物：`README.md`とNotebookファイル`sir_model.ipynb`．
+- 提出期限：2026年12月19日(土)23:59．
 
 ## 自主学習用の発展課題
 
-任意で取り組み，結果をNotebookに追記せよ．
+### 感染性獲得までの待ち時間
 
-### 観測モデルへの報告率の導入
+感染してから感染性を持つまでの区画 $E(t)$（人）を追加すると，**SEIRモデル**となる．この待ち時間は，感染から発症までの潜伏期間とは区別する．新たな係数 $\sigma>0$（1/日）は感染性を獲得する率であり，平均待ち時間を $1/\sigma$ 日とする．
 
-新規感染者のうち割合 $\rho$ だけが報告されると仮定し，観測モデルを $y(t) = \rho\,\beta S I / N$ とする．
-$N$ は総人口1.25億人に固定し，$\gamma = 1/7$ として，$\beta$，$I_0$，$\rho$ を推定する．
+$$
+S'=-\beta SI/N,\quad E'=\beta SI/N-\sigma E,\quad
+I'=\sigma E-\gamma I,\quad R'=\gamma I.
+$$
 
+総人数は $S+E+I+R=N$ である．
+
+````{note} 発展課題：SEIRへの拡張
+
+1. 本文の`sir_rhs`と`simulate_sir`を参考に，状態を`[S,E,I,R]`へ増やせ．初期の`E`を0人，平均待ち時間を3日として，<span style="color:red">SEIRの関数を定義し数値計算せよ</span>．その他の条件は本文と同じにし，結果を`S_seir,E_seir,I_seir,R_seir`に保存せよ．
+2. 本文の`I`と`I_seir`を重ねた<span style="color:red">比較図を出力せよ</span>．
+
+````
+
+````{visible-answer} 発展課題の解答例
+
+区画を一つ増やし，感染による流入先をEへ変更する．
+
+<!-- cell:advanced_calc -->
 ```python
-def residuals_reporting(params):
-    beta_p, I0_p, rho_p = params
-    return rho_p * simulate_new_infections(beta_p, gamma_fixed, N_japan, I0_p, t_obs) - y_obs
+def seir_rhs(t, state, beta, gamma, sigma, N):
+    S, E, I, R = state
+    infection = beta * S * I / N
+    onset = sigma * E
+    removal = gamma * I
+    return [-infection, infection - onset, onset - removal, removal]
 
 
-result_rho = least_squares(
-    residuals_reporting,
-    x0=[0.3, 1e6, 0.3],
-    bounds=([0.01, 1.0, 0.01], [3.0, 5e7, 1.0]),
-    x_scale=[0.1, 1e5, 0.1],
-)
-beta_r, I0_r, rho_r = result_rho.x
-y_rho = rho_r * simulate_new_infections(beta_r, gamma_fixed, N_japan, I0_r, t_obs)
-print(f"beta = {beta_r:.4f} /日,  R0 = {beta_r / gamma_fixed:.2f},  rho = {rho_r:.3f},  I0 = {I0_r:.0f} 人")
-print(f"RMSE = {np.sqrt(np.mean((y_rho - y_obs) ** 2)):.0f} 人/日")
+def simulate_seir(beta, gamma, sigma, N, E0, I0, R_initial, t_eval):
+    S_initial = N - E0 - I0 - R_initial
+    sol = solve_ivp(seir_rhs, (t_eval[0], t_eval[-1]),
+                    [S_initial, E0, I0, R_initial], t_eval=t_eval,
+                    args=(beta, gamma, sigma, N), rtol=1e-8, atol=1e-7)
+    return sol.y
+
+
+sigma = 1 / 3
+S_seir, E_seir, I_seir, R_seir = simulate_seir(beta, gamma, sigma, N, 0.0, I0, R_initial, t_eval)
+print(f"総人数の最大のずれ: {np.max(np.abs(S_seir + E_seir + I_seir + R_seir - N)):.2e} 人")
 ```
 
-````{note} 発展課題：報告率を観測モデルに入れる
+<!-- output:advanced_calc -->
+```text
+総人数の最大のずれ: 4.37e-11 人
+```
 
-1. $\beta$ と $R_0$ の推定値は，$N_{\mathrm{eff}}$ を推定したときと比べてどうか．
-2. 報告率 $\rho$ の低下と，有効集団サイズ $N_{\mathrm{eff}}$ の縮小は，データからは区別できるか．曲線の形だけからは区別できないパラメタの組を，識別できないという．
-3. 感染から報告までの遅れ $d$ 日を入れるには，モデル出力をどうずらせばよいか．コードの変更案を記せ．
+演習2の描画を使い，待ち時間を追加した感染者数を比較する．
+
+<!-- cell:advanced_plot -->
+```python
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(t_eval, I, color="tab:blue", label="基本条件")
+ax.plot(t_eval, I_seir, color="tab:orange", linestyle="--", label="SEIR")
+ax.set_xlabel("経過時間 [日]")
+ax.set_ylabel("感染性を持つ人数 [人]")
+ax.set_title("感染性獲得までの待ち時間の追加")
+ax.grid(True)
+ax.legend()
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "advanced.png", dpi=150)
+plt.show()
+```
+
+![SIRとSEIRの比較](figs/11/advanced.png)
+
+追加の区画で待つため，同じ感染率でも感染が次の感染へつながる時間が変わる．なお，新規感染はSからEへの移行であり，EからIへの移行は感染性の獲得を表す．
+
 ````

@@ -1,5 +1,8 @@
 ---
-downloads: []
+downloads:
+  - file: ../data/lynx_hare_pelts.csv
+    filename: lynx_hare_pelts.csv
+    title: lynx_hare_pelts.csv
 ---
 
 # 第10回　生態系と連立微分方程式
@@ -7,68 +10,57 @@ downloads: []
 ### 今回の位置付け
 
 1. 現象の理解
-2. 仮定の設定
+2. <span style="color:red">仮定の設定</span>
 3. <span style="color:red">数理モデルの構築</span>
 4. <span style="color:red">数値シミュレーション</span>
 5. データとの比較
 6. パラメタ推定
 7. モデルの検証と改善
 
-- 第9回まで：主に1変数のモデルを扱い，第8回では並列2タンクの連立系にも触れた．
-- **第10回**：被食者と捕食者の相互作用を，連立微分方程式で表す．
-  - モデルの構築：個体群の自然増減と捕食による変化からLotka–Volterraモデルを導く．
-  - 解の比較：時系列と相平面から，初期値・パラメタによる周期や振幅の違いを読む．
+- **第8回**：二つの貯留量の変化を連立して計算した．
+- **第9回**：外部から周期入力を与えて応答を調べた．
+- **第10回**：外部から周期を指定せず，被食者と捕食者の相互作用による変動を計算する．
 
 ### 到達目標
 
-- 状態変数が1つの場合の初期値問題を，ベクトル値の状態変数を持つ連立微分方程式へ拡張して書ける
-- 被食者と捕食者について，各項の符号と積 $xy$ の意味からLotka–Volterraモデルを組み立てられる
-- `solve_ivp`で連立系を解き，時系列と相平面の両方を描ける
-- 初期値とパラメタを変えたとき，周期，振幅，位相差がどう変わるかを説明できる
-- 毛皮の取引記録という観測量と，個体数という状態変数の関係を仮定として明示し，モデルの当てはめと限界を議論できる
+今回は**二つの個体群の相互作用**と，**相平面による解の表示**を扱う．
+
+- **立式**：増加・減少と接触による項を区別し，連立微分方程式を実装できる．
+- **平衡点**：二つの変化率がともに0となる状態を求められる．
+- **可視化**：時系列と相平面を対応させ，初期値や係数の変更を比較できる．
 
 <!--
-**今回の流れ**（105分の目安）
-
-| 段階 | 内容 | 時間 |
-| --- | --- | --- |
-| 1 | 第9回の復習，被食者と捕食者の時系列の観察（演習0） | 10分 |
-| 2 | ベクトル値の状態変数，各項の符号と $xy$ からのモデル構築 | 25分 |
-| 3 | `solve_ivp`による連立系の実装，時系列と相平面 | 20分 |
-| 4 | 初期値とパラメタの変更，データとの比較（演習1〜3） | 35分 |
-| 5 | 不足している要因の共有，まとめ，課題の説明 | 15分 |
+105分の目安：準備・データの確認15分，仮定・立式と演習1に25分，平衡点・相平面と演習2に25分，係数の比較と演習3に20分，まとめ・課題説明10分，予備10分．発展課題は自主学習用．
 -->
 
 ## 準備
 
 ````{note} 演習0：作業フォルダとNotebookの準備
 
-1. ターミナルで第10回の作業フォルダを作成せよ．
+1. 第10回のフォルダを作成せよ．
 
 ```bash
-mkdir -p ~/applied_programming_ii/10
+mkdir -p ~/applied_programming_ii/10/notebooks
+mkdir -p ~/applied_programming_ii/10/reports/figures
 cd ~/applied_programming_ii/10
-mkdir -p notebooks reports/figures
 ```
 
-作成するディレクトリ構成は次のとおりである．`data`は各回で共通に使用する．
+作成するファイルは次のとおりである．データは共通の`data`フォルダに保存する．
 
 ```text
 applied_programming_ii/
 ├── data/
+│   └── lynx_hare_pelts.csv
 └── 10/
     ├── README.md
     ├── notebooks/
     │   └── lotka_volterra.ipynb
-    └── reports/
-        └── figures/
+    └── reports/figures/
 ```
 
-2. 講義サイトの[授業用データ一覧](../data/README.md)から`lynx_hare_pelts.csv`をダウンロードし，`~/applied_programming_ii/data/`に置く．
-
-3. `notebooks/lotka_volterra.ipynb`を新規作成せよ．
-
-4. `10`フォルダに`README.md`を作り，次の内容を記入せよ．
+2. ページタイトル右上のダウンロードボタンからCSVを取得し，共通の`data`フォルダに保存せよ．
+3. `notebooks`フォルダにPythonのNotebookを新規作成し，`lotka_volterra.ipynb`として保存せよ．以下のコードはこのNotebookで実行せよ．
+4. `10`フォルダに`README.md`を作成し，次の解答欄を記入せよ．
 
 ```markdown
 # 応用プログラミングII 第10回
@@ -76,575 +68,544 @@ applied_programming_ii/
 - 氏名：
 - 学籍番号：
 
-## 今日の目標
-
-被食者と捕食者の連立微分方程式を実装し，時系列と相平面で相互作用を説明する．
-
-## 計算条件
-
-- モデル：Lotka–Volterra
-- 状態変数：被食者 x，捕食者 y（単位：千枚，毛皮数に比例すると仮定）
-- パラメタ：a = 0.6，b = 0.03，c = 0.9，d = 0.025（単位は本文の表を参照）
-- 初期値：x(0) = 40，y(0) = 9
-- 計算区間：0〜40年
-
-## 演習1
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-## 演習2
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-## 演習3
-
-- 変更した条件・計算結果：
-- 図から読み取れる傾向：
-- 考察：
-
-- 変更した条件：
-- 実行前の予想：
-- 実行後に分かったこと：
-
-## 課題1
-
-## 課題2の考察
+## 演習1：相互作用の実装
+1. （Notebookに関数を定義）
+## 演習2：平衡点からの出発
+1. （Notebookに比較図を出力）
+2. 平衡点での変化：
+## 演習3：捕食者の減少率の変更
+1. （Notebookに比較図を出力）
+## 課題1：初期個体数の変更
+1. （Notebookに比較図を出力）
+## 課題2：被食者の資源制約
+1. （Notebookに関数と計算結果を記載）
+2. （Notebookに比較図を出力）
+3. 毛皮数と比較するために必要な情報：
 ```
 
-5. Notebookの最初のコードセルに以下を入力し，実行できることを確認せよ．
+5. 最初のコードセルにライブラリと保存先の設定をまとめて入力し，実行せよ．
 
+ライブラリを読み込み，図の保存先を準備する．
+
+<!-- cell:setup -->
 ```python
 from pathlib import Path
-import itertools
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
-plt.rcParams["font.family"] = "Hiragino Sans"  # 日本語表示用（macOS）
-
+plt.rcParams["font.family"] = "Hiragino Sans"
 PROJECT_DIR = Path.home() / "applied_programming_ii" / "10"
 DATA_DIR = Path.home() / "applied_programming_ii" / "data"
 FIGURE_DIR = PROJECT_DIR / "reports" / "figures"
 FIGURE_DIR.mkdir(parents=True, exist_ok=True)
-
-print("作業フォルダ:", PROJECT_DIR)
-print("毛皮データの有無:", (DATA_DIR / "lynx_hare_pelts.csv").exists())
 ```
+
 ````
 
-## 復習と今回の準備
+## 復習と観測データの確認
 
-- 初期値問題：1変数では$x'=f(t,x)$と初期値$x(t_0)=x_0$を指定した．
-- `solve_ivp`：右辺の関数と初期値を渡し，`sol.t`から時刻，`sol.y`から解を取り出す．
-- 観測モデル：観測量と状態変数が異なる場合は，両者を結ぶ仮定を明示して比較する．
+- **連立系**：状態をリストで与え，右辺も同じ順番で変化率を返す．
+- **観測モデル**：状態変数から，データと比較する量への換算を考える．
 
-### 連立微分方程式への拡張
+毛皮を取引した商社ハドソン湾会社の記録から，カンジキウサギとカナダオオヤマネコの年ごとの毛皮数を見る．出典はデータを配布するRパッケージの[説明資料](https://tsibbledata.tidyverts.org/reference/pelt.html)で確認できる．授業用CSVは千枚へ換算してある．
 
-状態変数が2つある場合は，2つの量をまとめてベクトル $\boldsymbol{x} = (x, y)$ とし，
+CSVを読み込む．
 
-$$
-\frac{d}{dt}
-\begin{pmatrix} x \\ y \end{pmatrix}
-=
-\begin{pmatrix} f_1(t, x, y) \\ f_2(t, x, y) \end{pmatrix},
-\qquad
-\begin{pmatrix} x(t_0) \\ y(t_0) \end{pmatrix}
-=
-\begin{pmatrix} x_0 \\ y_0 \end{pmatrix}
-$$
-
-と書く．
-$x$ の変化率 $f_1$ が $y$ にも依存し，$y$ の変化率 $f_2$ が $x$ にも依存する相互作用を扱う．
-一方が変わると他方の変化率が変わり，それがまた一方に返ってくる．
-この相互作用があるため，連立系の解は1変数のモデルでは現れなかった振舞いを示す．
-
-計算の道具は変わらない．
-Euler法の更新式はベクトルにも適用できるが，第2回のスカラー用コードでは配列の形を変更する必要がある．`solve_ivp`は初期値と右辺の戻り値を状態変数と同じ成分数にすれば連立系にも使用できる．
-
-## 導入：被食者と捕食者の時系列
-
-カナダの毛皮商社 Hudson's Bay Company は，1845年から1935年にかけて，取引した毛皮の枚数を記録していた．
-カンジキウサギ（被食者）とカナダオオヤマネコ（捕食者）の毛皮数は，生態学者 MacLulich と Odum によって整理され，捕食と被食の関係を示す古典的なデータになっている．
-
+<!-- cell:read -->
 ```python
 pelts = pd.read_csv(DATA_DIR / "lynx_hare_pelts.csv")
-print(pelts.head())
-print("期間:", pelts["year"].min(), "〜", pelts["year"].max(), " 行数:", len(pelts))
 ```
 
+先頭の行・期間・欠損値を確認する．
+
+<!-- cell:inspect -->
 ```python
-fig, ax = plt.subplots(figsize=(10, 4))
-ax.plot(pelts["year"], pelts["hare_pelts_thousand"], color="tab:green", marker="o", markersize=3, label="snowshoe hare (prey)")
-ax.plot(pelts["year"], pelts["lynx_pelts_thousand"], color="tab:red", marker="s", markersize=3, label="Canada lynx (predator)")
-ax.set_title("ハドソン湾会社の毛皮取引数（1845〜1935年）")
+print(pelts.head())
+print("期間:", pelts["year"].min(), "〜", pelts["year"].max())
+print(pelts.isna().sum().to_string())
+```
+
+<!-- output:inspect -->
+```text
+   year  hare_pelts_thousand  lynx_pelts_thousand
+0  1845                19.58                30.09
+1  1846                19.60                45.15
+2  1847                19.61                49.15
+3  1848                11.99                39.52
+4  1849                28.04                21.23
+期間: 1845 〜 1935
+year                   0
+hare_pelts_thousand    0
+lynx_pelts_thousand    0
+```
+
+二種類の毛皮数を，同じ時間軸に描く．
+
+<!-- cell:data_plot -->
+```python
+fig, ax = plt.subplots(figsize=(9, 4))
+ax.plot(pelts["year"], pelts["hare_pelts_thousand"], color="tab:blue", label="カンジキウサギ")
+ax.plot(pelts["year"], pelts["lynx_pelts_thousand"], color="tab:orange", label="カナダオオヤマネコ")
 ax.set_xlabel("年")
 ax.set_ylabel("毛皮取引数 [千枚]")
+ax.set_title("二種類の毛皮取引数の変動")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "pelts_observed.png", dpi=150)
+fig.savefig(FIGURE_DIR / "data.png", dpi=150)
 plt.show()
 ```
 
-この図から次のことが読み取れる．
+![毛皮取引数の時系列](figs/10/data.png)
 
-- どちらの量も約10年の周期で増減を繰り返している
-- 被食者の取引数が極大となった後に，捕食者の取引数が極大となる傾向がある
-- 極大値や極大時刻の間隔は周期ごとに異なり，厳密な周期関数ではない
+**繰り返す増減と，二種類の山の時刻のずれ**に注目する．毛皮取引数は，生息する個体数に加えて捕獲の努力量や取引条件にも左右される．以下の数値実験では仮想の個体数と係数を使い，観測された変動の特徴を考える．個体数を毛皮数と比較するには，捕獲・取引の過程を表す観測モデルが必要になる．
 
-一定に落ち着くわけでも，指数的に増え続けるわけでもない．
-第3回の指数成長モデルや第4回のLogisticモデルは，どちらも時間がたてば一定値か無限大に向かう．
-周期的な増減を説明するには，第9回のように外から周期を与えるか，2つの量の相互作用そのものが周期を生むと考えるかのどちらかである．
-今回は後者を試す．
+## 相互作用の仮定と方程式
 
-```{tip} 観測量は毛皮の枚数であり個体数ではない
-このデータは，商社が取引した毛皮の枚数である．
-生息している個体数を数えたものではない．
-モデルの状態変数を個体数とするなら，各年の毛皮取引数が同年の個体数に一定の係数で比例するという観測モデルの仮定が必要になる．
-今回はこの比例定数を単位に吸収し，状態変数を毛皮取引数に比例換算した個体数として千枚の単位で扱う．
-猟の努力量が年によって変われば，この仮定は崩れる．
-```
+- **被食者**：捕食者がいなければ，現在の個体数に比例して増える．
+- **捕食者**：被食者がいなければ，現在の個体数に比例して減る．
+- **接触**：生息範囲と接触条件を一定とし，二種が十分に混ざっていると仮定する．被食者と捕食者の接触の頻度を，両者の個体数の積に比例させる．
 
-## 数理モデルの仮定
-
-被食者の数を $x$，捕食者の数を $y$ とする．
-以下では $a,b,c,d>0$ とし，被食者と捕食者の相互作用を次の仮定で表す．
-
-**被食者について**
-
-- 仮定1：捕食者がいなければ，被食者は現在量に比例して増える（餌は十分にある）
-- 仮定2：被食者が減る速さは，被食者と捕食者の単位時間あたりの接触回数に比例する
-
-**捕食者について**
-
-- 仮定3：被食者がいなければ，捕食者は現在量に比例して減る（餓死する）
-- 仮定4：捕食者が増える速さは，被食者と捕食者の単位時間あたりの接触回数に比例する
-
-生息範囲と接触条件を一定とし，両個体群が一様に混合していると仮定する．このとき，単位時間あたりの接触回数を積 $xy$ に比例する量としてモデル化する．
-第3回の $N' = rN$ と同じように，比例という仮定から式が決まる．
-
-## 数式の導出と各項の意味
-
-仮定1から4を式にすると，**Lotka–Volterraモデル**が得られる．
+これらを組み合わせた**Lotka–Volterraモデル**は，次の連立微分方程式である．
 
 $$
-\begin{aligned}
-\frac{dx}{dt} &= a\,x - b\,x\,y \\
-\frac{dy}{dt} &= -c\,y + d\,x\,y
-\end{aligned}
+\frac{dx}{dt}=ax-bxy,\qquad
+\frac{dy}{dt}=-cy+dxy.
 $$
 
-| 項 | 対応する仮定 | 意味 | 符号 | 単位 |
-| --- | --- | --- | --- | --- |
-| $a\,x$ | 仮定1 | 被食者の自然増加 | 正 | 千枚/年 |
-| $-b\,x\,y$ | 仮定2 | 捕食による被食者の減少 | 負 | 千枚/年 |
-| $-c\,y$ | 仮定3 | 捕食者の自然減少 | 負 | 千枚/年 |
-| $d\,x\,y$ | 仮定4 | 捕食による捕食者の増加 | 正 | 千枚/年 |
+- $t$ ：経過時間（年）．
+- $x(t),y(t)$ ：被食者と捕食者の個体数（千個体）．
+- $a,c>0$ ：被食者の自然増加率と捕食者の自然減少率（1/年）．
+- $b,d>0$ ：捕食による被食者の減少と，捕食者の増加を表す係数（1/千個体/年）．
 
-パラメタの単位も確認する．
+| 項 | 個体数の変化との対応 |
+| --- | --- |
+| $ax$ | 被食者の自然増加 |
+| $-bxy$ | 接触による被食者の減少 |
+| $-cy$ | 捕食者の自然減少 |
+| $dxy$ | 接触による捕食者の増加 |
 
-| パラメタ | 意味 | 単位 |
-| --- | --- | --- |
-| $a$ | 被食者の相対自然増加率 | 1/年 |
-| $b$ | 捕食者の換算量 $y$ に対する被食者の相対減少率の係数 | 1/(千枚・年) |
-| $c$ | 捕食者の相対自然減少率 | 1/年 |
-| $d$ | 被食者の換算量 $x$ に対する捕食者の相対増加率の係数 | 1/(千枚・年) |
+減少する被食者数と増加する捕食者数は同じ量ではないため，係数 $b,d$ を分ける．モデルの数学的な背景は[大学の講義資料](https://jmahaffy.sdsu.edu/courses/f17/math636/beamer/lotvol.pdf)も参照できる．
 
-$b\,x\,y$ の単位は $[1/(\text{千枚}\cdot\text{年})] \times [\text{千枚}] \times [\text{千枚}] = [\text{千枚}/\text{年}]$ となり，左辺と一致する．
-$b$ と $d$ は同じ単位だが，捕食による被食者の減少と捕食者の増加は別の過程なので，異なる係数で表す．ここでは種ごとに毛皮数へ換算しているため，両係数の大小を個体数の変換効率として直接比較することはできない．
+### 右辺の実装
 
-### 平衡点
+第8回の2タンクと同じように，二つの変化率を返す．
 
-両方の変化率がゼロになる状態を平衡点と呼ぶ．
-$x' = 0$ かつ $y' = 0$ を解くと，
+````{note} 演習1：相互作用の実装
 
-$$
-(x, y) = (0, 0)
-\qquad\text{または}\qquad
-(x^*, y^*) = \left(\frac{c}{d}, \frac{a}{b}\right)
-$$
+1. 各項の符号を確認して【】を埋め，<span style="color:red">右辺の関数をNotebookに定義せよ</span>．
 
-の2つが得られる．
-2つ目の平衡点では，被食者の数は捕食者のパラメタ $c/d$ で，捕食者の数は被食者のパラメタ $a/b$ で決まる．
-正の平衡点では，捕食者の相対変化率 $-c+dx$ と，被食者の相対変化率 $a-by$ がともに0となる．この2つの条件から $x^*=c/d$，$y^*=a/b$ が得られる．
-
-````{dropdown} 補足：平衡点の近くでの周期
-
-平衡点 $(x^*, y^*)$ の近くでは，解はその周りを周期
-
-$$
-T_{\mathrm{lin}} = \frac{2\pi}{\sqrt{a\,c}}
-$$
-
-で回る．
-振幅が大きくなると周期はこれより長くなる．
-この式は，平衡点の周りで方程式を線形化して得られるが，導出はこの講義では扱わない．
-$a = 0.6$，$c = 0.9$ なら $T_{\mathrm{lin}} = 2\pi/\sqrt{0.54} \approx 8.6$ 年である．
-````
-
-## Pythonによる実装
-
-### 右辺の関数
-
-`solve_ivp`に渡す右辺は，状態ベクトル`state`を受け取り，各成分の変化率をリストで返す．
-`state`を`x, y = state`と分解して書くと，数式との対応が分かりやすい．
+二つの変化率を，被食者・捕食者の順に並べる．
 
 ```python
 def lotka_volterra_rhs(t, state, a, b, c, d):
-    """Lotka-Volterra モデルの右辺．state = [x, y] の変化率を返す．"""
+    x, y = state
+    dxdt = 【被食者の変化率】
+    dydt = 【捕食者の変化率】
+    return [dxdt, dydt]
+```
+
+````
+
+````{visible-answer} 演習1の解答例
+
+増加項と減少項を，方程式と同じ符号で書く．
+
+<!-- cell:rhs -->
+```python
+def lotka_volterra_rhs(t, state, a, b, c, d):
     x, y = state
     dxdt = a * x - b * x * y
     dydt = -c * y + d * x * y
     return [dxdt, dydt]
 ```
 
-### 時系列
+````
 
-パラメタと初期値を分けて書き，`solve_ivp`を呼ぶ．
-初期値は2成分のリスト，解は`sol.y[0]`が $x$，`sol.y[1]`が $y$ である．
+## 時系列と相平面
 
+### 計算条件と数値解
+
+係数と初期条件を固定し，30年間の個体数を計算する．
+
+既習の`solve_ivp`で，右辺・初期値・係数を指定する．
+
+<!-- cell:simulate -->
 ```python
-# パラメタ
-a = 0.6      # 被食者の増加率 [1/年]
-b = 0.03     # 捕食による減少 [1/(千枚・年)]
-c = 0.9      # 捕食者の減少率 [1/年]
-d = 0.025    # 捕食による増加 [1/(千枚・年)]
-
-# 初期条件と計算区間
-x0 = 40.0    # 被食者の初期値 [千枚]
-y0 = 9.0     # 捕食者の初期値 [千枚]
-t_span = (0.0, 40.0)                # 0〜40年
-t_eval = np.linspace(0.0, 40.0, 401)
-
-sol = solve_ivp(lotka_volterra_rhs, t_span, [x0, y0], t_eval=t_eval, args=(a, b, c, d))
-x_model = sol.y[0]
-y_model = sol.y[1]
-
-print("解の配列の形:", sol.y.shape)
-print(f"被食者の最大 {x_model.max():.1f}，最小 {x_model.min():.1f} 千枚")
-print(f"捕食者の最大 {y_model.max():.1f}，最小 {y_model.min():.1f} 千枚")
-print(f"平衡点 x* = c/d = {c / d:.1f}，y* = a/b = {a / b:.1f} 千枚")
+a, b, c, d = 0.6, 0.02, 0.9, 0.02
+state0 = [40.0, 9.0]
+t_eval = np.linspace(0.0, 30.0, 601)
+sol = solve_ivp(lotka_volterra_rhs, (0.0, 30.0), state0,
+                t_eval=t_eval, args=(a, b, c, d), rtol=1e-8, atol=1e-9)
+x, y = sol.y
+print("計算の成否:", sol.success)
+print("個体数の最小値:", round(x.min(), 2), round(y.min(), 2))
 ```
 
+<!-- output:simulate -->
+```text
+計算の成否: True
+個体数の最小値: 17.24 8.87
+```
+
+### 平衡点と相平面の定義
+
+- **平衡点**：右辺のすべての変化率が0となる状態．その状態を初期値にすると，解は一定のままとなる．
+- **相平面**：二つの状態変数を横軸・縦軸に取った平面．時刻ごとの組 $(x(t),y(t))$ を順につないだ曲線を**軌道**という．
+
+平衡点は $x(a-by)=0$ と $y(-c+dx)=0$ を同時に満たすため，
+
+$$
+(x,y)=(0,0),\qquad (x_*,y_*)=(c/d,a/b)
+$$
+
+となる．添字 $*$ は平衡点の座標を表す．正の個体数では， $y<a/b$ で被食者が増え， $x>c/d$ で捕食者が増える．この二つの条件を，時系列と軌道の変化に対応させる．
+
+左に二種の時系列，右に同じ解の相平面を描く．
+
+<!-- cell:base_plot -->
 ```python
-fig, ax = plt.subplots(figsize=(9, 4))
-ax.plot(sol.t, x_model, color="tab:green", label="prey x(t)")
-ax.plot(sol.t, y_model, color="tab:red", label="predator y(t)")
-ax.axhline(c / d, color="tab:green", linestyle=":", linewidth=1, label="x* = c/d")
-ax.axhline(a / b, color="tab:red", linestyle=":", linewidth=1, label="y* = a/b")
-ax.set_title("Lotka–Volterraモデルの時系列")
-ax.set_xlabel("経過時間 [年]")
-ax.set_ylabel("個体数（毛皮取引数換算）[千枚]")
-ax.grid(True)
-ax.legend(loc="upper right")
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(t_eval, x, color="tab:blue", label="被食者")
+axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
+axes[0].set_xlabel("経過時間 [年]")
+axes[0].set_ylabel("個体数 [千個体]")
+axes[1].plot(x, y, color="tab:blue", label="基準条件")
+axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
+axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
+axes[1].set_xlabel("被食者 x [千個体]")
+axes[1].set_ylabel("捕食者 y [千個体]")
+for ax in axes:
+    ax.grid(True)
+    ax.legend()
+fig.suptitle("時系列と相平面")
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "lv_time_series.png", dpi=150)
+fig.savefig(FIGURE_DIR / "base.png", dpi=150)
 plt.show()
 ```
 
-被食者が増えると捕食者の餌が増え，遅れて捕食者が増える．
-捕食者が増えると被食者が減り，餌が減った捕食者も遅れて減る．
-被食者が減って捕食者も減ると，被食者は再び増え始める．
-この繰り返しが，外から周期を与えなくても周期的な増減を生む．
+- **コードの補足**：`axes[1].plot(x, y)`は，同じ時刻の被食者数と捕食者数を組にして順につなぐ．黒丸は開始点，×は正の平衡点である．
 
-### 極大時刻と位相差
+![二種の時系列と相平面](figs/10/base.png)
 
-```python
-def peak_times(t, values):
-    """時系列の局所的な極大となる時刻を返す．"""
-    is_peak = (values[1:-1] > values[:-2]) & (values[1:-1] > values[2:])
-    return t[1:-1][is_peak]
+````{note} 演習2：平衡点からの出発
 
+1. 本文の計算で，初期条件を正の平衡点に変更せよ．結果を`x_eq, y_eq`に保存し，本文の時系列と相平面へ追加した<span style="color:red">比較図を出力せよ</span>．
+2. 平衡点から出発したときの<span style="color:red">個体数の変化を1文で説明せよ</span>．
 
-prey_peaks = peak_times(sol.t, x_model)
-predator_peaks = peak_times(sol.t, y_model)
-print("被食者の極大となる時刻 [年]:", np.round(prey_peaks, 1))
-print("捕食者の極大となる時刻 [年]:", np.round(predator_peaks, 1))
-print(f"周期（被食者の極大時刻の間隔）: {np.mean(np.diff(prey_peaks)):.2f} 年")
-print(f"捕食者の遅れ（極大となる時刻の差）: {np.mean(predator_peaks[:len(prey_peaks)] - prey_peaks):.2f} 年")
+````
+
+````{visible-answer} 演習2の解答例
+
+本文の初期条件だけを平衡点の式に置き換える．
+
+<!-- cell:ex2_calc -->
+```{code-block} python
+:emphasize-lines: 1
+:class: code-focus
+
+state0_eq = [c / d, a / b]
+sol_eq = solve_ivp(lotka_volterra_rhs, (0.0, 30.0), state0_eq,
+                   t_eval=t_eval, args=(a, b, c, d), rtol=1e-8, atol=1e-9)
+x_eq, y_eq = sol_eq.y
 ```
 
-- コードの補足：`values[1:-1]`：両端を除いた値である．前後の値より大きい位置を選び，対応する時刻を極大時刻として取り出す．
+本文の図に平衡点からの解を重ねる．
 
-周期は約8.9年，捕食者の極大時刻は被食者の極大時刻より約1.7年遅れる．
-この遅れは，データを見て入れたものではなく，相互作用項を含む2本の微分方程式とパラメタ・初期条件から得られたものである．
-
-### 相平面
-
-2つの状態変数 $x,y$ を座標軸とする平面を**相平面**と呼ぶ．この平面上で，時間とともに変わる点 $(x(t),y(t))$ の軌跡を描く．
-時間は図の中に現れないが，軌跡の形から2つの量の関係が一目で分かる．
-
+<!-- cell:ex2_plot -->
 ```python
-fig, ax = plt.subplots(figsize=(5.5, 5))
-ax.plot(x_model, y_model, color="tab:blue", label="trajectory")
-ax.plot(x0, y0, marker="o", color="black", linestyle="none", label="initial state")
-ax.plot(c / d, a / b, marker="x", color="tab:red", markersize=10, linestyle="none", label="equilibrium (c/d, a/b)")
-ax.set_title("Lotka–Volterraモデルの相平面")
-ax.set_xlabel("被食者 x [千枚換算]")
-ax.set_ylabel("捕食者 y [千枚換算]")
-ax.grid(True)
-ax.legend()
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(t_eval, x, color="tab:blue", label="被食者")
+axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
+axes[0].plot(t_eval, x_eq, color="tab:blue", linestyle="--", label="被食者・平衡点")
+axes[0].plot(t_eval, y_eq, color="tab:orange", linestyle="--", label="捕食者・平衡点")
+axes[0].set_xlabel("経過時間 [年]")
+axes[0].set_ylabel("個体数 [千個体]")
+axes[1].plot(x, y, color="tab:blue", label="基準条件")
+axes[1].plot(x_eq, y_eq, color="gray", linestyle="--", label="平衡点")
+axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
+axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
+axes[1].set_xlabel("被食者 x [千個体]")
+axes[1].set_ylabel("捕食者 y [千個体]")
+for ax in axes:
+    ax.grid(True)
+    ax.legend()
+fig.suptitle("初期条件による解の違い")
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "lv_phase_plane.png", dpi=150)
+fig.savefig(FIGURE_DIR / "exercise2.png", dpi=150)
 plt.show()
 ```
 
-$a,b,c,d>0$ で初期値の両成分が正の場合，平衡点を除く解の軌跡は正の平衡点を囲む閉曲線となる．
-解は同じ曲線の上を何度も回るので，時系列で見た周期的な変動は，相平面では1本の閉曲線に対応する．
-軌跡は反時計回りに進む．
-右下（被食者が多く捕食者が少ない）から右上（両方多い），左上（被食者が減り捕食者が多い），左下（両方少ない）を経て右下に戻る．
+![平衡点と変動する解の比較](figs/10/exercise2.png)
 
-````{note} 演習1：初期値を変える
+**2．変化**：両方の変化率が0なので，被食者45千個体，捕食者30千個体のまま一定となる．
 
-パラメタは固定し，初期値を`(x0, y0)`を`(40, 9)`，`(40, 15)`，`(36, 20)`の3通りに変えて計算せよ．
-
-1. 3本の軌跡を同じ相平面に描く．軌跡は互いに交わるか．
-2. 3通りの周期と，被食者の最大値と最小値の差（全振幅）を表にする．初期値を平衡点 $(36, 20)$ に近づけると何が起きるか．
-3. 時系列の図で，初期値を変えると曲線の形が変わるか，位置だけが変わるかを観察する．第1回の演習3で指数成長モデルの初期値を変えたときとの違いを述べよ．
 ````
 
-```{visible-answer} 演習1の解答例
-軌跡は交わらず，平衡点を囲む入れ子の閉曲線になる．
-平衡点に近い初期値ほど軌跡が小さく，振幅が小さい．
-周期は平衡点に近いほど短く，補足で示した $2\pi/\sqrt{ac} \approx 8.6$ 年に近づく．
-$(36, 20)$ は平衡点そのものなので，解は動かない．
-指数成長モデルでは初期値を変えても曲線が定数倍されるだけだったが，Lotka–Volterraモデルでは初期値によって周期も振幅も変わる．
-```
+### 係数と平衡点の関係
 
-````{note} 演習2：パラメタを変える
+捕食者の自然減少率 $c$ を変えると，被食者の平衡点 $x_*=c/d$ が変わる．それに伴う軌道全体の変化を数値計算で確認する．
 
-初期値は`(40, 9)`に固定し，パラメタを1つずつ変える．
+````{note} 演習3：捕食者の減少率の変更
 
-1. `a`を`0.3`と`1.2`にする．被食者の増加率が変わると，周期と平衡点はどう変わるか．
-2. `c`を`0.45`と`1.8`にする．捕食者の減少率が変わると，周期と平衡点はどう変わるか．
-3. `b`を2倍にする．平衡点のどちらの成分が変わるか．表の $x^* = c/d$，$y^* = a/b$ と照らし合わせる．
-4. 各パラメタが被食者と捕食者のどちらの変化率の式に含まれるかと，平衡点のどちらの成分を動かすかの関係を説明せよ．
+1. 本文の初期条件`state0`を使い，捕食者の自然減少率を0.6（1/年）に変更せよ．結果を`x_changed,y_changed`へ保存し，本文と重ねた<span style="color:red">時系列と相平面の比較図を出力せよ</span>．相平面には変更後の平衡点も表示せよ．
+
 ````
 
-## オープンデータとの比較
+````{visible-answer} 演習3の解答例
 
-### 1900〜1920年のデータへの当てはめ
+係数の組のうち，捕食者の自然減少率だけを変更する．
 
-毛皮データのうち，極大と極小が明確な1900年から1920年の21年間を取り出し，モデルと比べる．
-初期値は1900年の観測値とし，パラメタは粗い格子探索で選ぶ．
-第5回の方法である．
-第7回の最適化を使えばもっと良い値が見つかるが，今回はモデルの形が現象に合っているかを見ることが目的なので，粗い探索で十分である．
+<!-- cell:ex3_calc -->
+```{code-block} python
+:emphasize-lines: 1
+:class: code-focus
 
-```python
-window = pelts[(pelts["year"] >= 1900) & (pelts["year"] <= 1920)].reset_index(drop=True)
-t_obs = (window["year"] - 1900).values.astype(float)     # 1900年を t = 0 とする [年]
-hare_obs = window["hare_pelts_thousand"].values
-lynx_obs = window["lynx_pelts_thousand"].values
-
-print(window.head(3).to_string(index=False))
-print("観測点の数:", len(window))
+c_changed = 0.6
+sol_changed = solve_ivp(lotka_volterra_rhs, (0.0, 30.0), state0,
+                        t_eval=t_eval, args=(a, b, c_changed, d), rtol=1e-8, atol=1e-9)
+x_changed, y_changed = sol_changed.y
 ```
 
+本文の図へ変更後の解と平衡点を追加する．
+
+<!-- cell:ex3_plot -->
 ```python
-def mean_squared_error(y_obs, y_model):
-    """観測値とモデル値の平均二乗誤差を返す．"""
-    return np.mean((y_obs - y_model) ** 2)
-
-
-# 探索する格子．各パラメタ6通りで 6^4 = 1296 通りのシミュレーションを行う．
-a_values = np.arange(0.4, 1.41, 0.2)
-b_values = np.arange(0.01, 0.061, 0.01)
-c_values = np.arange(0.4, 1.41, 0.2)
-d_values = np.arange(0.01, 0.061, 0.01)
-
-results = []
-for a_try, b_try, c_try, d_try in itertools.product(a_values, b_values, c_values, d_values):
-    sol_try = solve_ivp(lotka_volterra_rhs, (0.0, 20.0), [hare_obs[0], lynx_obs[0]],
-                        t_eval=t_obs, args=(a_try, b_try, c_try, d_try))
-    if sol_try.y.shape[1] != len(t_obs):
-        continue      # 計算が途中で止まった場合は候補から外す
-    error = mean_squared_error(hare_obs, sol_try.y[0]) + mean_squared_error(lynx_obs, sol_try.y[1])
-    results.append((error, a_try, b_try, c_try, d_try))
-
-results.sort()
-print("誤差の小さい上位5組 (誤差, a, b, c, d)")
-for row in results[:5]:
-    print(np.round(row, 3))
-
-best_error, a_best, b_best, c_best, d_best = results[0]
-print(f"\n採用する値: a = {a_best:.2f}, b = {b_best:.3f}, c = {c_best:.2f}, d = {d_best:.3f}")
-print(f"平衡点 x* = {c_best / d_best:.1f}, y* = {a_best / b_best:.1f} 千枚")
-```
-
-```python
-t_dense = np.linspace(0.0, 20.0, 201)
-sol_best = solve_ivp(lotka_volterra_rhs, (0.0, 20.0), [hare_obs[0], lynx_obs[0]],
-                     t_eval=t_dense, args=(a_best, b_best, c_best, d_best))
-sol_best_obs = solve_ivp(lotka_volterra_rhs, (0.0, 20.0), [hare_obs[0], lynx_obs[0]],
-                         t_eval=t_obs, args=(a_best, b_best, c_best, d_best))
-
-rmse_hare = np.sqrt(mean_squared_error(hare_obs, sol_best_obs.y[0]))
-rmse_lynx = np.sqrt(mean_squared_error(lynx_obs, sol_best_obs.y[1]))
-print(f"被食者の RMSE = {rmse_hare:.1f} 千枚，捕食者の RMSE = {rmse_lynx:.1f} 千枚")
-```
-
-```python
-fig, (ax_ts, ax_pp) = plt.subplots(1, 2, figsize=(12, 4.5))
-ax_ts.plot(1900 + t_obs, hare_obs, color="tab:green", marker="o", linestyle="none", label="hare pelts (observed)")
-ax_ts.plot(1900 + t_obs, lynx_obs, color="tab:red", marker="s", linestyle="none", label="lynx pelts (observed)")
-ax_ts.plot(1900 + t_dense, sol_best.y[0], color="tab:green", label="prey x(t) (model)")
-ax_ts.plot(1900 + t_dense, sol_best.y[1], color="tab:red", label="predator y(t) (model)")
-ax_ts.set_title("Lotka–Volterraモデルと毛皮取引数の比較（1900〜1920年）")
-ax_ts.set_xlabel("年")
-ax_ts.set_ylabel("毛皮取引数・モデル値 [千枚]")
-ax_ts.grid(True)
-ax_ts.legend(loc="upper right", fontsize=8)
-
-ax_pp.plot(hare_obs, lynx_obs, color="black", marker="o", markersize=3, linewidth=0.8, label="observed")
-ax_pp.plot(sol_best.y[0], sol_best.y[1], color="tab:blue", label="model")
-ax_pp.set_title("相平面")
-ax_pp.set_xlabel("カンジキウサギ [千枚換算]")
-ax_pp.set_ylabel("カナダオオヤマネコ [千枚換算]")
-ax_pp.grid(True)
-ax_pp.legend()
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(t_eval, x, color="tab:blue", label="被食者")
+axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
+axes[0].plot(t_eval, x_changed, color="tab:blue", linestyle="--", label="被食者・変更後")
+axes[0].plot(t_eval, y_changed, color="tab:orange", linestyle="--", label="捕食者・変更後")
+axes[0].set_xlabel("経過時間 [年]")
+axes[0].set_ylabel("個体数 [千個体]")
+axes[1].plot(x, y, color="tab:blue", label="基準条件")
+axes[1].plot(x_changed, y_changed, color="gray", linestyle="--", label="変更後")
+axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
+axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
+axes[1].set_xlabel("被食者 x [千個体]")
+axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].plot(c_changed / d, a / b, marker="s", linestyle="none", color="tab:orange", label="変更後の平衡点")
+for ax in axes:
+    ax.grid(True)
+    ax.legend()
+fig.suptitle("捕食者の自然減少率の変更")
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "lv_fit_pelts.png", dpi=150)
+fig.savefig(FIGURE_DIR / "exercise3.png", dpi=150)
 plt.show()
 ```
 
-モデルは，約10年の周期と被食者の極大の後に捕食者の極大が現れる時間的順序を再現する．
-しかし，極大値は一致せず，1907年に捕食者が急減した点のような細部は全く表せない．
-RMSEは被食者で約17千枚，捕食者で約15千枚であり，観測値の最大値と最小値の差（約70千枚）に対して小さくない．
+![係数の変更による軌道の変化](figs/10/exercise3.png)
 
-````{note} 演習3：当てはめの結果を読む
+平衡点の被食者数は45から30千個体へ変わる．係数の変更は，平衡点に加えて増減の時間的な変化にも影響する．
 
-1. 相平面の図で，観測値の軌跡とモデルの軌跡はどこが似ていて，どこが違うか．
-2. 格子探索の上位5組を見ると，誤差がほぼ同じでもパラメタの組が違う．これは第5回で学んだ何という性質か．
-3. 初期値を1900年の観測値に固定したが，観測値には誤差がある．初期値も探索の対象に加えると，何が良くなり，何が難しくなるか．
-4. 探索範囲を変えて（例えば`a_values`を`np.arange(0.2, 2.01, 0.2)`），最良の組が範囲の端に来ていないか確認せよ．端に来ている場合，何を意味するか．
 ````
-
-### 観測モデルの仮定の再検討
-
-毛皮取引数と個体数の比例関係を仮定するには，捕獲努力量，捕獲効率，取引・記録方法などが期間を通じて安定している必要がある．猟師の数や価格が一定であることだけでは，比例関係は保証されない．
-しかし，1900年代初頭の毛皮取引は経済状況に左右された．
-1907年のカナダオオヤマネコの急減は，個体数の変化ではなく，取引や記録の事情による可能性がある．
-観測量の変化を，すべて状態変数の変化と解釈してはならない．
-第6回のダムの貯水位と同じく，観測量と状態変数の対応関係そのものが，モデルの一部である．
-
-## モデルの限界と改善の問い
-
-Lotka–Volterraモデルは相互作用が周期を生む仕組みを示すが，実際の生態系に対しては単純すぎる．
-不足している要因の例を挙げる．
-
-| 不足している要因 | 現実の状況 | 式への入れ方の例 |
-| --- | --- | --- |
-| 環境収容力 | 捕食者がいなくても被食者は無限には増えない | 被食者の増加を $a\,x\,(1 - x/K)$ にする |
-| 季節性 | 出生は春に集中し，冬は死亡が増える | $a$ を第9回の周期関数 $a(t)$ にする |
-| 捕食の飽和 | 被食者が多くても，捕食者1匹が食べられる量には上限がある | $b\,x\,y$ を $\dfrac{b\,x\,y}{1 + h\,x}$ にする |
-| 別の餌や捕食者 | オオヤマネコはウサギ以外も食べ，ウサギは他の動物にも食われる | 第3の状態変数を加える |
-| 猟による捕獲 | 毛皮の取引自体が個体数を減らす | 捕獲項 $-q\,x$，$-q\,y$ を加える |
-
-このうち環境収容力を入れると，解の性質が変わる．
-$K>c/d$ の場合，正の共存平衡点は $(c/d,\,a(1-c/(dK))/b)$ となり，正の初期値からの解はこの平衡点に収束する．振動しながら収束するかどうかはパラメタに依存する．
-
-
-```{tip} 単純なモデルの価値
-Lotka–Volterraモデルは現実の生態系をそのまま表すには単純すぎる．
-このモデルは，外部の周期入力がなくても相互作用によって周期解と位相差が生じる例を与える．ただし，項を追加すると周期解や平衡点の性質が変わるため，拡張モデルでも同じ性質が成り立つかは改めて調べる必要がある．
-複雑にする前に，単純なモデルが何を説明し，何を説明できないかを確かめておくことが，第12回で扱うモデルの検証の出発点になる．
-```
 
 ## まとめ
 
-- 連立微分方程式：状態変数と右辺を複数成分にし，`solve_ivp`で同時に計算する．
-- モデルの構築：自然増減と捕食による変化からLotka–Volterraモデルを導く．
-- 解と観測の比較：時系列・相平面から周期や振幅を読み，毛皮の取引数と個体数を結ぶ仮定を確認する．
-- 次回：3つの区画を持つSIRモデルを構築し，区画間の移動と総人口の保存を扱う．
-
-```{dropdown} 復習用の確認事項
-
-1. 状態変数が1つのモデルと2つのモデルで，`solve_ivp`の使い方はどこが変わり，どこが変わらないか．
-2. Lotka–Volterraモデルの4つの項は，それぞれどのような仮定を表しているか．積 $xy$ が出てくる理由を説明せよ．
-3. 捕食者の極大時刻が被食者の極大時刻より遅れるのはなぜか．データを見て入れた仮定ではないことを含めて説明せよ．
-4. 毛皮の取引数を個体数の代わりに使うとき，どのような仮定を置いているか．その仮定が崩れる状況を1つ挙げよ．
-```
+- **相互作用**：二種の積に比例する項が，それぞれの増減を結び付ける．
+- **平衡点**：変化率がともに0となる状態と，その周囲を変動する解を区別する．
+- **相平面**：時系列で別々に見える二種の変化を，一つの軌道として表せる．
 
 ## 課題
 
-````{warning} 課題1：時系列と相平面の図とパラメタの説明
+````{warning} 課題1：初期個体数の変更
 
-1. 演習1の3通りの初期値について，時系列を上段，相平面を下段に並べた図を作成し，`reports/figures/`に保存せよ．
-2. 4つのパラメタ $a, b, c, d$ について，それぞれ対応する仮定，単位，2倍にしたときの平衡点と周期の変化を表にまとめよ．周期の変化は演習2の結果を根拠にする．
+1. 本文の係数を使い，初期個体数を被食者20千個体・捕食者40千個体に変更せよ．計算結果を`x_initial,y_initial`に保存し，本文と重ねた<span style="color:red">時系列・相平面の比較図を出力せよ</span>．
+
 ````
 
-````{warning} 課題2：モデルに不足している要因
+````{visible-answer} 課題1の解答例
 
-毛皮データとモデルの当てはめの図を見て，次を200字程度で記せ．
+本文の計算で，初期値のリストを変更する．
 
-モデルが再現できた性質を2つ，再現できなかった性質を2つ挙げよ．
-再現できなかった性質について，それぞれ生態系の動態モデルの不足と，観測モデルの仮定の不足のどちらが原因と考えられるかを述べよ．
-````
+<!-- cell:hw1_calc -->
+```{code-block} python
+:emphasize-lines: 1
+:class: code-focus
 
-### 提出先・期限
+state0_initial = [20.0, 40.0]
+sol_initial = solve_ivp(lotka_volterra_rhs, (0.0, 30.0), state0_initial,
+                        t_eval=t_eval, args=(a, b, c, d), rtol=1e-8, atol=1e-9)
+x_initial, y_initial = sol_initial.y
+```
 
-- 提出場所：WebClass「第10回課題」
-- 提出物：
-  - `README.md`
-  - Notebookファイル`lotka_volterra.ipynb`
-- 提出期限：2026年12月12日(土)23:59
+演習2と同じ重ね描きで比較する．
 
-## 自主学習用の発展課題
-
-任意で取り組み，結果をNotebookに追記せよ．
-
-### 被食者のLogistic項の追加
-
+<!-- cell:hw1_plot -->
 ```python
-def lotka_volterra_logistic_rhs(t, state, a, b, c, d, K):
-    """被食者に環境収容力 K を持たせた Lotka-Volterra モデルの右辺．"""
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(t_eval, x, color="tab:blue", label="被食者")
+axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
+axes[0].plot(t_eval, x_initial, color="tab:blue", linestyle="--", label="被食者・変更後")
+axes[0].plot(t_eval, y_initial, color="tab:orange", linestyle="--", label="捕食者・変更後")
+axes[0].set_xlabel("経過時間 [年]")
+axes[0].set_ylabel("個体数 [千個体]")
+axes[1].plot(x, y, color="tab:blue", label="基準条件")
+axes[1].plot(x_initial, y_initial, color="gray", linestyle="--", label="変更後")
+axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
+axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
+axes[1].set_xlabel("被食者 x [千個体]")
+axes[1].set_ylabel("捕食者 y [千個体]")
+for ax in axes:
+    ax.grid(True)
+    ax.legend()
+fig.suptitle("初期個体数の変更")
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "homework1.png", dpi=150)
+plt.show()
+```
+
+![初期個体数を変更した解](figs/10/homework1.png)
+
+````
+
+### 課題2の準備：資源制約の追加
+
+第4回のLogistic項を被食者に追加すると，
+
+$$
+x'=ax(1-x/K)-bxy,\qquad y'=-cy+dxy
+$$
+
+となる． $K>0$ は被食者の環境収容力（千個体）である．ここでは $K=100$ を与え，他の条件を本文と同じにする．
+
+````{warning} 課題2：被食者の資源制約
+
+1. 本文の右辺をコピーし，関数名を`logistic_predator_rhs`，引数を`(t, state, a, b, c, d, K)`として，被食者の式を変更せよ．同じ初期値で数値計算し，<span style="color:red">関数と計算結果をNotebookに記載せよ</span>．結果は`x_limited,y_limited`とせよ．
+2. 本文の描画を使い，<span style="color:red">基本モデルと資源制約を加えたモデルの比較図を出力せよ</span>．
+3. このモデルを毛皮取引数と比較するために，<span style="color:red">個体数と毛皮数の関係について必要な情報を一つ述べよ</span>．
+
+````
+
+````{visible-answer} 課題2の解答例
+
+被食者の自然増加項をLogistic型へ変更し，追加係数を渡す．
+
+<!-- cell:hw2_calc -->
+```{code-block} python
+:emphasize-lines: 3,8
+:class: code-focus
+
+def logistic_predator_rhs(t, state, a, b, c, d, K):
     x, y = state
     dxdt = a * x * (1 - x / K) - b * x * y
     dydt = -c * y + d * x * y
     return [dxdt, dydt]
 
 
-K = 150.0     # 被食者の環境収容力 [千枚]
-t_eval_long = np.linspace(0.0, 80.0, 801)
-sol_logistic = solve_ivp(lotka_volterra_logistic_rhs, (0.0, 80.0), [x0, y0],
-                         t_eval=t_eval_long, args=(a, b, c, d, K))
-
-x_star = c / d
-y_star = (a / b) * (1 - x_star / K)
-print(f"新しい平衡点 x* = {x_star:.1f}, y* = {y_star:.1f} 千枚")
-print(f"80年後の値   x = {sol_logistic.y[0][-1]:.1f}, y = {sol_logistic.y[1][-1]:.1f} 千枚")
+K = 100.0
+sol_limited = solve_ivp(logistic_predator_rhs, (0.0, 30.0), state0,
+                        t_eval=t_eval, args=(a, b, c, d, K), rtol=1e-8, atol=1e-9)
+x_limited, y_limited = sol_limited.y
 ```
 
+本文と同じ二つの表示で，軌道の変化を比較する．
+
+<!-- cell:hw2_plot -->
 ```python
-fig, (ax_ts, ax_pp) = plt.subplots(1, 2, figsize=(12, 4.5))
-ax_ts.plot(sol_logistic.t, sol_logistic.y[0], color="tab:green", label="prey x(t)")
-ax_ts.plot(sol_logistic.t, sol_logistic.y[1], color="tab:red", label="predator y(t)")
-ax_ts.set_title(f"被食者の環境収容力 K = {K:.0f} を導入した時系列")
-ax_ts.set_xlabel("経過時間 [年]")
-ax_ts.set_ylabel("個体数（毛皮取引数換算）[千枚]")
-ax_ts.grid(True)
-ax_ts.legend()
-ax_pp.plot(sol_logistic.y[0], sol_logistic.y[1], color="tab:blue")
-ax_pp.plot(x_star, y_star, marker="x", color="tab:red", markersize=10, linestyle="none", label="equilibrium")
-ax_pp.set_title("相平面")
-ax_pp.set_xlabel("被食者 x [千枚換算]")
-ax_pp.set_ylabel("捕食者 y [千枚換算]")
-ax_pp.grid(True)
-ax_pp.legend()
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(t_eval, x, color="tab:blue", label="被食者")
+axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
+axes[0].plot(t_eval, x_limited, color="tab:blue", linestyle="--", label="被食者・変更後")
+axes[0].plot(t_eval, y_limited, color="tab:orange", linestyle="--", label="捕食者・変更後")
+axes[0].set_xlabel("経過時間 [年]")
+axes[0].set_ylabel("個体数 [千個体]")
+axes[1].plot(x, y, color="tab:blue", label="基準条件")
+axes[1].plot(x_limited, y_limited, color="gray", linestyle="--", label="変更後")
+axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
+axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="基本モデルの平衡点")
+axes[1].set_xlabel("被食者 x [千個体]")
+axes[1].set_ylabel("捕食者 y [千個体]")
+for ax in axes:
+    ax.grid(True)
+    ax.legend()
+fig.suptitle("被食者への資源制約の追加")
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "lv_logistic_prey.png", dpi=150)
+fig.savefig(FIGURE_DIR / "homework2.png", dpi=150)
 plt.show()
 ```
 
-````{note} 発展課題：被食者にLogistic項を加える
+![資源制約を追加した場合](figs/10/homework2.png)
 
-1. $K$ を`50`，`150`，`1000`に変え，平衡点への収束の速さと，$K$ が大きいときの振舞いがLotka–Volterraモデルに近づくことを確認せよ．
-2. 環境収容力を入れると振動が減衰する．しかし毛皮データの振動は90年間続いている．このことから，実際の生態系について何が言えるか．
-3. 日本の例として，環境省は「全国のニホンジカ及びイノシシの個体数推定等の結果について」（令和3年度）の資料2で，本州以南のニホンジカ推定個体数の推移（1989〜2020年度）をグラフで公表している．数値表は公開されていないため，グラフから中央値を読み取り，捕獲数を捕獲項とするLogisticモデル $N' = rN(1 - N/K) - H(t)$ を当てはめる計画を立てる．必要な仮定，読み取り誤差の扱い，推定するパラメタを`README.md`に記せ．
+**3．必要な情報**：各年の捕獲努力量や捕獲率が必要である．同じ個体数でも捕獲の程度が変われば，取引される毛皮数は変わり得る．
+
+````
+
+### 提出先・期限
+
+- 提出場所：WebClass「第10回課題」．
+- 提出物：`README.md`とNotebookファイル`lotka_volterra.ipynb`．
+- 提出期限：2026年12月12日(土)23:59．
+
+## 自主学習用の発展課題
+
+### 正の解に沿って一定となる量
+
+基本モデルの正の解について，基準量 $x_{\mathrm{ref}}=y_{\mathrm{ref}}=1$ 千個体を置き，
+
+$$
+H(x,y)=dx-c\log(x/x_{\mathrm{ref}})+by-a\log(y/y_{\mathrm{ref}})
+$$
+
+を考える．対数は自然対数であり，その引数は無次元である．**保存量**は，解に沿って時間が進んでも値が変わらない量をいう．
+
+````{note} 発展課題：保存量と数値計算
+
+1. 連鎖律と基本モデルの方程式から，<span style="color:red">$dH(x(t),y(t))/dt=0$ を証明せよ</span>．
+2. 本文の`x,y`から保存量を計算し，<span style="color:red">初期値との差の時系列を出力せよ</span>．
+
+````
+
+````{visible-answer} 発展課題の解答例
+
+**1．主張**：正の解に沿って $H$ は一定である．
+
+**証明・ステップ1：連鎖律**
+
+$$
+\frac{dH}{dt}=(d-c/x)x'+(b-a/y)y'.
+$$
+
+**証明・ステップ2：方程式の代入**
+
+$$
+\frac{dH}{dt}=(dx-c)(a-by)+(by-a)(-c+dx)=0.
+$$
+
+**初期条件の確認**：したがって $H(x(t),y(t))=H(x(0),y(0))$ となる．対数を使うため， $x,y>0$ の範囲で主張している．数値計算では近似誤差により小さな差が生じる．
+
+基準量を与え，本文の解から保存量を計算する．
+
+<!-- cell:advanced_calc -->
+```python
+x_ref, y_ref = 1.0, 1.0
+H = d * x - c * np.log(x / x_ref) + b * y - a * np.log(y / y_ref)
+H_error = H - H[0]
+print(f"保存量の最大のずれ: {np.max(np.abs(H_error)):.2e} 1/年")
+```
+
+<!-- output:advanced_calc -->
+```text
+保存量の最大のずれ: 2.62e-08 1/年
+```
+
+保存量のずれがどの程度かを時間順に描く．
+
+<!-- cell:advanced_plot -->
+```python
+fig, ax = plt.subplots(figsize=(8, 3.5))
+ax.plot(t_eval, H_error, color="tab:blue")
+ax.set_xlabel("経過時間 [年]")
+ax.set_ylabel("Hの初期値からの差 [1/年]")
+ax.set_title("数値解における保存量のずれ")
+ax.grid(True)
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "advanced.png", dpi=150)
+plt.show()
+```
+
+![保存量の数値誤差](figs/10/advanced.png)
+
 ````
