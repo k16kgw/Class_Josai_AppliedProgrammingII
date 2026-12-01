@@ -31,10 +31,8 @@ downloads:
 - **データとの対応**：トレンドと年周期を組み合わせ，同じ期間の訪日外客数に当てはめて残差を求められる．
 - **微分方程式の応答と推定**：周期入力と状態変数を区別し，応答のデータから緩和係数を推定できる．
 
-<!--
-105分の目安：準備とデータの確認10分，周期関数と演習1に20分，最小二乗法・周期成分の抽出と演習2・3に25分，周期入力への応答と演習4に25分，緩和係数の推定手順10分，まとめと課題の説明5分，操作・質問の予備10分．
-緩和係数の推定手順は本文の計算済み応答で説明し，配布した人工観測データでの推定は課題2で行う．別期間への適用，電力データの取得，半年周期の追加は本文の実習に含めない．
--->
+% 105分の目安：準備とデータの確認10分，周期関数と演習1に20分，最小二乗法・周期成分の抽出と演習2・3に25分，周期入力への応答と演習4に25分，緩和係数の推定手順10分，まとめと課題の説明5分，操作・質問の予備10分．
+% 緩和係数の推定手順は本文の計算済み応答で説明し，配布した人工観測データでの推定は課題2で行う．別期間への適用，電力データの取得，半年周期の追加は本文の実習に含めない．
 
 ## 準備
 
@@ -100,7 +98,7 @@ applied_programming_ii/
 
 5. `periodic_forcing.ipynb`の最初のコードセルに，ライブラリと保存先の設定をまとめて入力し，実行せよ．
 
-<!-- cell:setup -->
+% cell:setup
 ```python
 from pathlib import Path
 
@@ -130,21 +128,21 @@ print("データの有無:", (DATA_DIR / "visitors_monthly.csv").exists())
 
 授業用CSVを`visitors`に読み込む．
 
-<!-- cell:read -->
+% cell:read
 ```python
 visitors = pd.read_csv(DATA_DIR / "visitors_monthly.csv")
 ```
 
 先頭の行から列の意味を確認し，欠損値の数を調べる．
 
-<!-- cell:inspect -->
+% cell:inspect
 ```python
 print(visitors.head())
 print("欠損値の数:")
 print(visitors.isna().sum().to_string())
 ```
 
-<!-- output:inspect -->
+% output:inspect
 ```text
    year  month  visitors
 0  2003      1    450847
@@ -160,7 +158,7 @@ visitors    0
 
 当てはめと比較に使う期間を2012〜2019年に固定し，時間と人数の配列を準備する．
 
-<!-- cell:prepare -->
+% cell:prepare
 ```python
 fit_data = visitors[(visitors["year"] >= 2012) & (visitors["year"] <= 2019)].copy()
 t_obs = (fit_data["year"].values - 2012) + (fit_data["month"].values - 0.5) / 12
@@ -170,14 +168,14 @@ print("観測点数:", len(t_obs))
 
 - **コードの補足**：2012年の年初を時刻0とし，月別合計を各月の中央に対応させる．人数は人から万人へ換算する．
 
-<!-- output:prepare -->
+% output:prepare
 ```text
 観測点数: 96
 ```
 
 観測値を描き，長期的な増加と年内の上下を確認する．
 
-<!-- cell:observed_plot -->
+% cell:observed_plot
 ```python
 fig, ax = plt.subplots(figsize=(9, 4))
 ax.plot(t_obs + 2012, y_obs, color="black", marker="o", markersize=3)
@@ -219,7 +217,7 @@ $$
 
 ここでは**3年間の変動をデモとして計算する**．時刻0〜3年を301点に分け，振幅と周期を固定して位相0の波形を求める．この節の $s$ は単位を付けずに比較する．
 
-<!-- cell:sine -->
+% cell:sine
 ```python
 t_demo = np.linspace(0, 3, 301)
 A = 1.0
@@ -232,7 +230,7 @@ s_demo = A * np.sin(2 * np.pi * t_demo / T + phi)
 
 3年間の波形を描く．
 
-<!-- cell:sine_plot -->
+% cell:sine_plot
 ```python
 fig, ax = plt.subplots(figsize=(8, 3.5))
 ax.plot(t_demo, s_demo, color="tab:blue", label="位相0")
@@ -273,7 +271,7 @@ $$
 
 周期を基準に移動時間を決め，後の時刻へ移すため位相を負にする．
 
-<!-- cell:answer1_calc -->
+% cell:answer1_calc
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1-2
@@ -286,7 +284,7 @@ s_shift = A * np.sin(2 * np.pi * t_demo / T + phi)
 
 本文の図に，位相を変えた波形を追加する．
 
-<!-- cell:answer1_plot -->
+% cell:answer1_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 3
@@ -393,7 +391,7 @@ print("係数 b0, b1, bs, bc:", beta.round(2))
 
 トレンドと年周期の式をそのまま実装する．
 
-<!-- cell:periodic_level -->
+% cell:periodic_level
 ```python
 def periodic_level(t, beta):
     b0, b1, bs, bc = beta
@@ -404,7 +402,7 @@ def periodic_level(t, beta):
 
 計算値から観測値を引き，最適化で用いる残差配列を返す．
 
-<!-- cell:residuals -->
+% cell:residuals
 ```python
 def residuals_periodic(beta, t_obs, y_obs):
     return periodic_level(t_obs, beta) - y_obs
@@ -414,7 +412,7 @@ def residuals_periodic(beta, t_obs, y_obs):
 
 第7回と同じ呼び出し方で残差関数と固定値を渡し，`result.x`から係数を得る．
 
-<!-- cell:fit -->
+% cell:fit
 ```python
 beta_initial = [100.0, 20.0, 0.0, 0.0]
 result = least_squares(residuals_periodic, beta_initial, args=(t_obs, y_obs))
@@ -423,7 +421,7 @@ print("停止条件:", result.success)
 print("係数 b0, b1, bs, bc:", beta.round(2))
 ```
 
-<!-- output:fit -->
+% output:fit
 ```text
 停止条件: True
 係数 b0, b1, bs, bc: [48.22 31.61  9.59 -8.73]
@@ -434,7 +432,7 @@ print("係数 b0, b1, bs, bc:", beta.round(2))
 
 推定結果から計算値と残差を求める．
 
-<!-- cell:fit_report -->
+% cell:fit_report
 ```python
 g_fit = periodic_level(t_obs, beta)
 residual_fit = g_fit - y_obs
@@ -444,7 +442,7 @@ print(f"年周期の振幅: {amplitude:.1f} 万人/月")
 print(f"当てはめ期間のRMSE: {rmse_fit:.1f} 万人/月")
 ```
 
-<!-- output:fit_report -->
+% output:fit_report
 ```text
 年周期の振幅: 13.0 万人/月
 当てはめ期間のRMSE: 18.0 万人/月
@@ -452,7 +450,7 @@ print(f"当てはめ期間のRMSE: {rmse_fit:.1f} 万人/月")
 
 観測値・計算値を上段，残差を下段に描く．
 
-<!-- cell:fit_plot -->
+% cell:fit_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(t_obs + 2012, y_obs, color="black", marker="o", markersize=3, label="観測値")
@@ -496,7 +494,7 @@ seasonal_component = 【当てはめた曲線から直線部分を除いた値�
 
 本文の式の直線部分を，推定した係数から計算する．周期成分は計算値からその直線部分を引いた値である．
 
-<!-- cell:answer3_calc -->
+% cell:answer3_calc
 ```python
 trend_component = beta[0] + beta[1] * t_obs
 seasonal_component = g_fit - trend_component
@@ -504,7 +502,7 @@ seasonal_component = g_fit - trend_component
 
 本文の図で，下段に渡す配列を周期成分へ変更する．
 
-<!-- cell:answer3_plot -->
+% cell:answer3_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 7
@@ -566,7 +564,7 @@ $$
 
 時刻`t`と周期`period`から，その時刻の目標値を返す関数を定義する．
 
-<!-- cell:target -->
+% cell:target
 ```python
 def periodic_target(t, period):
     return 200.0 + 20.0 * np.sin(2 * np.pi * t / period)
@@ -574,7 +572,7 @@ def periodic_target(t, period):
 
 第8回の降水入力と同様に，時刻から求めた値を微分方程式の右辺で参照する．
 
-<!-- cell:rhs -->
+% cell:rhs
 ```python
 def relaxation_rhs(t, x, lam, period):
     return lam * (periodic_target(t, period) - x)
@@ -582,7 +580,7 @@ def relaxation_rhs(t, x, lam, period):
 
 3年間の応答を，初期値200，緩和係数12（1/年）で計算する．時定数は1か月になる．
 
-<!-- cell:response -->
+% cell:response
 ```python
 period = 1.0
 lam = 12.0
@@ -599,14 +597,14 @@ print(f"時定数: {12 / lam:.1f} か月")
 
 - **コードの補足**：`max_step=1 / 48`は，1年周期の変化を細かく追うための刻み幅の上限（年）．`t_eval`は結果を受け取る時刻の配列である．
 
-<!-- output:response -->
+% output:response
 ```text
 時定数: 1.0 か月
 ```
 
 入力した目標値と，計算した状態変数を重ねる．
 
-<!-- cell:response_plot -->
+% cell:response_plot
 ```python
 fig, ax = plt.subplots(figsize=(8, 4))
 ax.plot(t_demo, g_demo, color="black", linestyle="--", label="目標値 g(t)")
@@ -644,7 +642,7 @@ $$
 
 本文の係数だけを変え，同じ初期値と入力で計算する．
 
-<!-- cell:answer4_calc -->
+% cell:answer4_calc
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1
@@ -661,7 +659,7 @@ x_slow = sol.y[0]
 
 本文の図に，係数3の応答を加える．
 
-<!-- cell:answer4_plot -->
+% cell:answer4_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4
@@ -704,7 +702,7 @@ plt.show()
 
 候補の係数`lam`と時刻の配列`t_response`，初期値`x_initial`，周期`period`を受け取り，各時刻の応答を返す関数を定義する．本文の`solve_ivp`の計算を関数にまとめる．時刻はすべて，初期条件を与えた時刻を0とする．
 
-<!-- cell:response_predict -->
+% cell:response_predict
 ```python
 def predict_response(lam, t_response, x_initial, period):
     sol = solve_ivp(
@@ -725,7 +723,7 @@ $$
 
 第7・8回の残差関数と同じ形で，係数の配列`theta`を受け取り，残差の配列を返す．
 
-<!-- cell:response_residuals -->
+% cell:response_residuals
 ```python
 def residuals_response(theta, t_response, y_response, x_initial, period):
     lam = theta[0]
@@ -739,7 +737,7 @@ def residuals_response(theta, t_response, y_response, x_initial, period):
 
 本文で計算した応答を推定用の配列に入れ，周期と初期条件を固定する．
 
-<!-- cell:response_fit_data -->
+% cell:response_fit_data
 ```python
 t_response = t_demo
 y_response = x_response
@@ -749,7 +747,7 @@ x_initial = 200.0
 
 残差関数を`least_squares`に渡し，推定係数を取り出す．
 
-<!-- cell:response_fit -->
+% cell:response_fit
 ```python
 theta_initial = [3.0]
 result_response = least_squares(
@@ -764,7 +762,7 @@ lam_est = result_response.x[0]
 
 推定した係数で応答とRMSEを計算する．時刻の単位が年なので，時定数を月で表すには $1/\hat{\lambda}$ を12倍する． $\hat{\lambda}$ は緩和係数の推定値である．
 
-<!-- cell:response_fit_report -->
+% cell:response_fit_report
 ```python
 x_est = predict_response(lam_est, t_response, x_initial, period)
 rmse_response = np.sqrt(np.mean((x_est - y_response) ** 2))
@@ -774,7 +772,7 @@ print(f"時定数: {12 / lam_est:.2f} か月")
 print(f"RMSE: {rmse_response:.2f} 万人/月")
 ```
 
-<!-- output:response_fit_report -->
+% output:response_fit_report
 ```text
 停止条件: True
 推定した緩和係数: 12.00 1/年
@@ -808,7 +806,7 @@ RMSE: 0.00 万人/月
 
 本文の関数から正弦・余弦の項を除き，係数を二つにする．
 
-<!-- cell:homework1_fit -->
+% cell:homework1_fit
 ```python
 def trend_level(t, beta_trend):
     b0, b1 = beta_trend
@@ -829,7 +827,7 @@ print(f"トレンドのみのRMSE: {rmse_trend:.1f} 万人/月")
 print(f"トレンド＋年周期のRMSE: {rmse_fit:.1f} 万人/月")
 ```
 
-<!-- output:homework1_fit -->
+% output:homework1_fit
 ```text
 トレンドのみのRMSE: 20.2 万人/月
 トレンド＋年周期のRMSE: 18.0 万人/月
@@ -839,7 +837,7 @@ print(f"トレンド＋年周期のRMSE: {rmse_fit:.1f} 万人/月")
 
 本文の2段の図に，直線モデルの計算値と残差を追加する．
 
-<!-- cell:homework1_plot -->
+% cell:homework1_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(t_obs + 2012, y_obs, color="black", marker="o", markersize=3, label="観測値")
@@ -885,13 +883,13 @@ plt.show()
 
 本文のCSVの読み込みを使い，課題用の応答データを確認する．
 
-<!-- cell:homework2_read -->
+% cell:homework2_read
 ```python
 response_data = pd.read_csv(DATA_DIR / "periodic_response_practice.csv")
 print(response_data.head())
 ```
 
-<!-- output:homework2_read -->
+% output:homework2_read
 ```text
    elapsed_years    response
 0       0.000000  199.800086
@@ -903,7 +901,7 @@ print(response_data.head())
 
 本文の`t_demo`と`x_response`に代えて，配布CSVの時刻と応答を使う．入力と初期条件は本文の設定を保つ．
 
-<!-- cell:homework2_data -->
+% cell:homework2_data
 ```python
 t_response = response_data["elapsed_years"].values
 y_response = response_data["response"].values
@@ -913,7 +911,7 @@ x_initial = 200.0
 
 **時刻と応答の配列を入れ替えることで，同じ残差関数を配布データに適用できる**．本文の推定コードをそのまま実行する．
 
-<!-- cell:homework2_fit -->
+% cell:homework2_fit
 ```python
 theta_initial = [3.0]
 result_response = least_squares(
@@ -926,7 +924,7 @@ lam_est = result_response.x[0]
 
 本文と同じ計算で推定結果を表示する．
 
-<!-- cell:homework2_report -->
+% cell:homework2_report
 ```python
 x_est = predict_response(lam_est, t_response, x_initial, period)
 rmse_response = np.sqrt(np.mean((x_est - y_response) ** 2))
@@ -936,7 +934,7 @@ print(f"時定数: {12 / lam_est:.2f} か月")
 print(f"RMSE: {rmse_response:.2f} 万人/月")
 ```
 
-<!-- output:homework2_report -->
+% output:homework2_report
 ```text
 停止条件: True
 推定した緩和係数: 5.89 1/年
@@ -948,7 +946,7 @@ RMSE: 0.63 万人/月
 
 描画用の細かい時刻で，同じ推定係数による応答を計算する．
 
-<!-- cell:homework2_calc -->
+% cell:homework2_calc
 ```python
 x_est_demo = predict_response(lam_est, t_demo, x_initial, period)
 g_demo = periodic_target(t_demo, period)
@@ -956,7 +954,7 @@ g_demo = periodic_target(t_demo, period)
 
 本文の入力と応答の図に，配布データの点を追加する．
 
-<!-- cell:homework2_plot -->
+% cell:homework2_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4
@@ -1006,7 +1004,7 @@ plt.show()
 
 本文の関数に周期0.5年の項を追加する．残差関数と推定の手順は同じである．
 
-<!-- cell:advanced_fit -->
+% cell:advanced_fit
 ```python
 def periodic_level_two(t, beta_two):
     b0, b1, bs, bc, bs2, bc2 = beta_two
@@ -1028,7 +1026,7 @@ print(f"年周期のRMSE: {rmse_fit:.2f} 万人/月")
 print(f"年周期＋半年周期のRMSE: {rmse_two:.2f} 万人/月")
 ```
 
-<!-- output:advanced_fit -->
+% output:advanced_fit
 ```text
 年周期のRMSE: 18.00 万人/月
 年周期＋半年周期のRMSE: 17.95 万人/月
@@ -1038,7 +1036,7 @@ print(f"年周期＋半年周期のRMSE: {rmse_two:.2f} 万人/月")
 
 本文の観測値と周期モデルの図に，半年周期を追加した結果を重ねる．
 
-<!-- cell:advanced_plot -->
+% cell:advanced_plot
 ```python
 fig, ax = plt.subplots(figsize=(9, 4))
 ax.plot(t_obs + 2012, y_obs, color="black", marker="o", markersize=3, label="観測値")
@@ -1127,7 +1125,7 @@ $$
 
 本文の入力条件と初期値を使い，導いた式を配列で計算する．
 
-<!-- cell:advanced_response_exact -->
+% cell:advanced_response_exact
 ```python
 period = 1.0
 lam = 12.0
@@ -1145,7 +1143,7 @@ x_exact = (m + a * np.sin(omega * t_demo) + b * np.cos(omega * t_demo)
 
 本文の目標値と応答の図に，解析解を破線で追加する．
 
-<!-- cell:advanced_response_plot -->
+% cell:advanced_response_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4
