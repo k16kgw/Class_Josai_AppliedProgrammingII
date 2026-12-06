@@ -18,14 +18,14 @@ downloads:
 7. モデルの検証と改善
 
 - **第8回**：二つの貯留量の変化を連立して計算した．
-- **第9回**：周期関数を入力として応答を計算し，応答のデータから緩和係数を推定した．
-- **第10回**：被食者と捕食者の増減を結び付け，二つの個体群の相互作用から生じる変動を計算する．
+- **第9回**：観測した変動を正弦・余弦関数で表して係数を推定し，周期関数を入力とする微分方程式の応答も計算した．
+- **第10回**：被食者と捕食者の増減を結び付け，**二つの個体群の相互作用から周期的な変動が生じる仕組み**を調べる．
 
 ### 到達目標
 
-今回は**二つの個体群の相互作用**と，**相平面による力学系の解析**を扱う．矢印・ヌルクライン・軌道を対応させ，変動が生じる仕組みと平衡点の安定性を考える．
+今回は**周期関数への当てはめから，周期変動を生む仕組みのモデル化へ進む**．二つの個体群の相互作用を微分方程式で表し，その解に振動が現れる過程を相平面から読む．
 
-- **立式**：増加・減少と接触による項を区別し，連立微分方程式を実装できる．
+- **立式**：増加・減少と接触による項から連立微分方程式を構成し，周期関数への当てはめとの違いを説明できる．
 - **相平面の解析**：ベクトル場とヌルクラインから，状態が進む方向と増減の切替を説明できる．
 - **平衡点と安定性**：平衡点を求め，近くにとどまることと，平衡点へ収束することを区別できる．
 - **可視化**：時系列・軌道・保存量の等高線を対応させ，初期値や係数を変えた結果を比較できる．
@@ -180,10 +180,15 @@ plt.show()
 
 ![毛皮取引数の時系列](figs/10/data.png)
 
-**繰り返す増減と，二種類の山の時刻のずれ**に注目する．毛皮取引数には，生息する個体数に加えて，捕獲にかけた人手や時間，取引条件が影響する．
+**繰り返す増減と，二種類の山の時刻のずれ**に注目する．こうした変動は，第9回のように周期関数を当てはめて表すことも考えられる．今回は，**なぜ増減を繰り返すのか**を二種の相互作用から考える．
 
-- **データで確認すること**：二種類の取引数が変動し，山の時刻にもずれがあること．
-- **数値実験で調べること**：二種の相互作用から，増減と山の時刻のずれが生じる仕組み．以下では仮想の個体数と係数を与える．
+| 観点 | 第9回の周期関数による当てはめ | 第10回の相互作用モデル |
+| --- | --- | --- |
+| 式で表す関係 | 時刻と観測量の関係 | 現在の個体数と，二種それぞれの変化率の関係 |
+| 周期の扱い | 年周期を設定し，正弦・余弦関数の係数を推定する | 増加・減少・接触の係数と初期個体数を与え，解に現れる山の間隔を調べる |
+| 調べること | 観測した波形をどの程度再現できるか | どの相互作用で増減が切り替わり，振動が生じるか |
+
+毛皮取引数には，生息する個体数に加えて，捕獲にかけた人手や時間，取引条件が影響する．以下では仮想の個体数と係数を与え，繰り返す増減と山の時刻のずれが生じる仕組みを数値実験で調べる．
 
 実測データに係数を合わせる際は，個体数から捕獲・取引される毛皮数への換算も設定する．課題2では，この対応に必要な情報を考える．
 
@@ -200,17 +205,17 @@ plt.show()
 
 $$
 \begin{aligned}
-\frac{dx}{dt}&=ax-bxy,\\
-\frac{dy}{dt}&=-cy+dxy.
+\dfrac{dx}{dt}&=ax-bxy,\\
+\dfrac{dy}{dt}&=-cy+dxy.
 \end{aligned}
 $$
 
 - $t$ ：経過時間（年）．
-- $x(t)$ ：被食者の個体数（千個体）．
-- $y(t)$ ：捕食者の個体数（千個体）．
+- $x(t)$ ：被食者の個体数（千体）．
+- $y(t)$ ：捕食者の個体数（千体）．
 - $a>0$ ：被食者の自然増加率（1/年）．
 - $c>0$ ：捕食者の自然減少率（1/年）．
-- $b,d>0$ ：接触に伴う被食者の減少と捕食者の増加を，それぞれ決める係数（1／千個体／年）．
+- $b,d>0$ ：接触に伴う被食者の減少と捕食者の増加を，それぞれ決める係数（1／千体／年）．
 
 | 項 | 個体数の変化との対応 |
 | --- | --- |
@@ -219,18 +224,20 @@ $$
 | $-cy$ | 第2回の指数減衰と同じ，現在の捕食者数に比例する減少 |
 | $dxy$ | 餌を得ることによる，捕食者の増加 |
 
+この式が直接定めるのは，現在の個体数に応じた変化率である．**周期を式に与えず，相互作用による増減を積み重ねて時系列を得る**．第9回の周期入力が時刻に応じて変化したのに対し，ここでは二種の個体数が互いの増減を変える．
+
 **捕食による被食者の減少と，捕食者の繁殖による増加を別々の係数で表す**．そのため，接触の頻度に同じ積 $xy$ を使っても，係数 $b,d$ は分ける．背景は[サンディエゴ州立大学の講義資料](https://jmahaffy.sdsu.edu/courses/f17/math636/beamer/lotvol.pdf)も参照できる．
 
 ### 計算条件と右辺の実装
 
-仮想の条件として，初期個体数を被食者40千個体・捕食者9千個体とし，30年間の変化を計算する．出力する時刻を0〜30年の601点に設定する．
+仮想の条件として，初期個体数を被食者40[千体]・捕食者9[千体]とし，30年間の変化を計算する．出力する時刻を0〜30年の601点に設定する．
 
 係数・初期値・出力時刻を準備する．
 
 <!-- cell:conditions -->
 ```python
 a, b, c, d = 0.6, 0.02, 0.9, 0.02
-state0 = [40.0, 9.0]  # 被食者・捕食者の初期個体数 [千個体]
+state0 = [40.0, 9.0]  # 被食者・捕食者の初期個体数 [千体]
 t_eval = np.linspace(0.0, 30.0, 601)  # 出力時刻 [年]
 ```
 
@@ -263,7 +270,7 @@ x, y = 【二種の数値解の配列】
 ```
 ````
 
-````{hidden-answer} 演習1の解答例
+````{visible-answer} 演習1の解答例
 
 **1．右辺の関数**
 
@@ -304,16 +311,16 @@ x, y = sol.y
 ```python
 print("計算の成否:", sol.success)
 print("解の配列の形:", sol.y.shape)
-print(f"被食者の最小個体数: {x.min():.2f} 千個体")
-print(f"捕食者の最小個体数: {y.min():.2f} 千個体")
+print(f"被食者の最小個体数: {x.min():.2f} [千体]")
+print(f"捕食者の最小個体数: {y.min():.2f} [千体]")
 ```
 
 <!-- output:simulate_report -->
 ```text
 計算の成否: True
 解の配列の形: (2, 601)
-被食者の最小個体数: 17.24 千個体
-捕食者の最小個体数: 8.87 千個体
+被食者の最小個体数: 17.24 [千体]
+捕食者の最小個体数: 8.87 [千体]
 ```
 
 二つの状態変数について，601時点の値が得られる．以下では，**同じ計算結果を時刻ごとの増減と二種の個体数の組の両方から読む**．
@@ -329,7 +336,7 @@ print(f"捕食者の最小個体数: {y.min():.2f} 千個体")
 本文の右辺を $F_1(x,y)=ax-bxy$ ， $F_2(x,y)=-cy+dxy$ と書くと，
 
 $$
-\frac{dx}{dt}=F_1(x,y),\qquad \frac{dy}{dt}=F_2(x,y)
+\dfrac{dx}{dt}=F_1(x,y),\qquad \dfrac{dy}{dt}=F_2(x,y)
 $$
 
 となる．
@@ -347,7 +354,7 @@ $$
 \boldsymbol{F}(x,y)=\bigl(F_1(x,y),F_2(x,y)\bigr)
 $$
 
-を対応させたものを**ベクトル場**という．成分の単位はともに千個体/年である．
+を対応させたものを**ベクトル場**という．成分の単位はともに千体/年である．
 
 - **ベクトルの横成分**： $F_1(x,y)>0$ なら右， $F_1(x,y)<0$ なら左へ進む．
 - **ベクトルの縦成分**： $F_2(x,y)>0$ なら上， $F_2(x,y)<0$ なら下へ進む．
@@ -370,14 +377,14 @@ $$
 ```python
 state_check = [60.0, 20.0]
 dx_check, dy_check = lotka_volterra_rhs(0.0, state_check, a, b, c, d)
-print(f"被食者の変化率: {dx_check:.1f} 千個体/年")
-print(f"捕食者の変化率: {dy_check:.1f} 千個体/年")
+print(f"被食者の変化率: {dx_check:.1f} [千体/年]")
+print(f"捕食者の変化率: {dy_check:.1f} [千体/年]")
 ```
 
 <!-- output:point_velocity -->
 ```text
-被食者の変化率: 12.0 千個体/年
-捕食者の変化率: 6.0 千個体/年
+被食者の変化率: 12.0 [千体/年]
+捕食者の変化率: 6.0 [千体/年]
 ```
 
 両成分が正なので，この点からは右上へ進む． $h=0.05$ 年なら，Euler法による次の状態は $(60.6,20.3)$ となる．
@@ -385,20 +392,20 @@ print(f"捕食者の変化率: {dy_check:.1f} 千個体/年")
 ### 平衡点とヌルクライン
 
 - **平衡点**：右辺のすべての変化率が0となる状態．その状態を初期値にすると，解は一定のままとなる．
-- **ヌルクライン**（nullcline）：一つの状態変数の変化率が0となる点の集合．今回は $x'=0$ のヌルクラインと $y'=0$ のヌルクラインを考える． $x',y'$ はそれぞれ $dx/dt,dy/dt$ を表す．
+- **ヌルクライン**（nullcline）：一つの状態変数の変化率が0となる点の集合．今回は $\dfrac{dx}{dt}=0$ のヌルクラインと $\dfrac{dy}{dt}=0$ のヌルクラインを考える．
 
 方程式を因数分解すると，
 
 $$
-x'=x(a-by),\qquad y'=y(-c+dx)
+\dfrac{dx}{dt}=x(a-by),\qquad \dfrac{dy}{dt}=y(-c+dx)
 $$
 
 なので，ヌルクラインは次の直線になる．
 
 | 変化率 | ヌルクライン | その上での運動 |
 | --- | --- | --- |
-| $x'=0$ | $x=0$ または $y=a/b$ | 横方向の変化率が0 |
-| $y'=0$ | $y=0$ または $x=c/d$ | 縦方向の変化率が0 |
+| $\dfrac{dx}{dt}=0$ | $x=0$ または $y=a/b$ | 横方向の変化率が0 |
+| $\dfrac{dy}{dt}=0$ | $y=0$ または $x=c/d$ | 縦方向の変化率が0 |
 
 **二種類のヌルクラインの交点が平衡点になる**．両方の変化率を0と置くと，
 
@@ -410,7 +417,7 @@ $$
 
 正の個体数の領域では，二本の直線 $x=45$ と $y=30$ によって，進む方向が四つに分かれる．
 
-| 領域 | 被食者の変化 $x'$ | 捕食者の変化 $y'$ | 進む方向 |
+| 領域 | 被食者の変化 $\dfrac{dx}{dt}$ | 捕食者の変化 $\dfrac{dy}{dt}$ | 進む方向 |
 | --- | --- | --- | --- |
 | $x>45,y<30$ | 正 | 正 | 右上 ↗ |
 | $x>45,y>30$ | 負 | 正 | 左上 ↖ |
@@ -438,6 +445,8 @@ h_arrow = 0.05
 
 矢印・ヌルクライン・本文の数値解を一つの図に重ねる．
 
+`ax.quiver`は，指定した各点からベクトルを矢印として描く．ここでは，各点の変化率に短い時間`h_arrow`を掛け，横・縦方向の変位を矢印で示す．
+
 <!-- cell:field_plot -->
 ```python
 fig, ax = plt.subplots(figsize=(8, 6))
@@ -451,8 +460,8 @@ ax.plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", markersi
 ax.set_xlim(0, 100)
 ax.set_ylim(0, 80)
 ax.set_aspect("equal", adjustable="box")
-ax.set_xlabel("被食者 x [千個体]")
-ax.set_ylabel("捕食者 y [千個体]")
+ax.set_xlabel("被食者 x [千体]")
+ax.set_ylabel("捕食者 y [千体]")
 ax.set_title("ベクトル場・ヌルクラインと解の軌道")
 ax.grid(True, alpha=0.3)
 ax.legend(loc="upper right", fontsize=8)
@@ -466,7 +475,7 @@ plt.show()
 - `quiver(X_grid, Y_grid, U, V)`：各格子点から，横方向の成分`U`と縦方向の成分`V`を持つ矢印を描く．ここでは`U=h_arrow * DX`，`V=h_arrow * DY`である．
 - `angles="xy"`：矢印の方向を，横軸と縦軸の座標に従って描く．
 - `scale_units="xy", scale=1`：渡した変位の成分を，座標軸と同じ単位で表す．仕様は[Matplotlibの公式資料](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.quiver.html)も参照できる．
-- `set_aspect("equal")`：両軸の1千個体を，同じ表示上の長さにする．`adjustable="box"`で，表示範囲を保ちながら描画領域の縦横比を調整する．
+- `set_aspect("equal")`：両軸の1[千体]を，同じ表示上の長さにする．`adjustable="box"`で，表示範囲を保ちながら描画領域の縦横比を調整する．
 ````
 
 ![ベクトル場とヌルクライン](figs/10/vector_field.png)
@@ -479,7 +488,7 @@ plt.show()
 2. 設問1の点が平衡点かどうかを，変化率と進む方向に基づいて<span style="color:red">1文で説明せよ</span>．
 ````
 
-````{hidden-answer} 演習2の解答例
+````{visible-answer} 演習2の解答例
 
 **1．変化率の計算**
 
@@ -493,14 +502,14 @@ plt.show()
 
 state_check = [45.0, 50.0]
 dx_check, dy_check = lotka_volterra_rhs(0.0, state_check, a, b, c, d)
-print(f"被食者の変化率: {dx_check:.1f} 千個体/年")
-print(f"捕食者の変化率: {dy_check:.1f} 千個体/年")
+print(f"被食者の変化率: {dx_check:.1f} [千体/年]")
+print(f"捕食者の変化率: {dy_check:.1f} [千体/年]")
 ```
 
 <!-- output:ex2_velocity -->
 ```text
-被食者の変化率: -18.0 千個体/年
-捕食者の変化率: 0.0 千個体/年
+被食者の変化率: -18.0 [千体/年]
+捕食者の変化率: 0.0 [千体/年]
 ```
 
 **2．平衡点かどうか**：捕食者数の変化率は0だが，被食者数が減少して左へ進むため，この点は平衡点ではない．
@@ -514,7 +523,7 @@ print(f"捕食者の変化率: {dy_check:.1f} 千個体/年")
 | 捕食者の時系列 | $(t,y(t))$ | 捕食者の増減と山の時刻 |
 | 相平面の軌道 | $(x(t),y(t))$ | 同じ時刻の二種の組と，状態の変化する順序 |
 
-時系列の二曲線が交わる時刻では $x(t)=y(t)$ である．平衡点は $x'=y'=0$ で定まるため，二種の個体数が等しくなることとは区別する．
+時系列の二曲線が交わる時刻では $x(t)=y(t)$ である．平衡点は $\dfrac{dx}{dt}=\dfrac{dy}{dt}=0$ で定まるため，二種の個体数が等しくなることとは区別する．
 
 左に二種の時系列，右に同じ解の相平面を描く．
 
@@ -524,7 +533,7 @@ fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].plot(t_eval, x, color="tab:blue", label="被食者")
 axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("個体数 [千個体]")
+axes[0].set_ylabel("個体数 [千体]")
 axes[1].plot(x, y, color="tab:blue", label="基準条件")
 axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
 axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
@@ -532,8 +541,8 @@ axes[1].axvline(c / d, color="gray", linestyle=":", linewidth=0.8)
 axes[1].axhline(a / b, color="gray", linestyle=":", linewidth=0.8)
 axes[1].annotate("", xy=(x[20], y[20]), xytext=(x[10], y[10]),
                  arrowprops={"arrowstyle": "->", "color": "tab:blue", "mutation_scale": 14})
-axes[1].set_xlabel("被食者 x [千個体]")
-axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].set_xlabel("被食者 x [千体]")
+axes[1].set_ylabel("捕食者 y [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right")
@@ -555,11 +564,11 @@ plt.show()
 被食者の山の後に捕食者の山が現れる流れを，増減の条件から読む．
 
 - **初期状態**： $(x,y)=(40,9)$ では，被食者が増加し，捕食者が減少する．
-- **捕食者の増加への切替**：被食者が45千個体を超えると，餌を得ることによる増加が自然減少を上回り，捕食者も増加する．
-- **被食者の減少への切替**：捕食者が30千個体を超えると，捕食による減少が自然増加を上回り，被食者が減少する．
-- **次の増加への移行**：被食者が45千個体を下回ると捕食者が減少し，その後に捕食者が30千個体を下回ると，被食者が再び増加する．
+- **捕食者の増加への切替**：被食者が45[千体]を超えると，餌を得ることによる増加が自然減少を上回り，捕食者も増加する．
+- **被食者の減少への切替**：捕食者が30[千体]を超えると，捕食による減少が自然増加を上回り，被食者が減少する．
+- **次の増加への移行**：被食者が45[千体]を下回ると捕食者が減少し，その後に捕食者が30[千体]を下回ると，被食者が再び増加する．
 
-第9回では入力に周期を指定した．この計算では，**二種が互いの増減を変えることで，繰り返す変動が生じている**．
+この増減の切替が繰り返されることで，時系列には振動が，相平面には周回する軌道が現れる．**周期や二種の山の時刻のずれは，相互作用の係数と初期個体数から得られた計算結果である**．
 
 ### 解の一意性と軌道の性質
 
@@ -567,7 +576,7 @@ plt.show()
 
 - **異なる軌道の交差**：同じ自律系で解が一意なら，異なる軌道が交差したり，一点から枝分かれしたりすることはない．同じ状態に達した解は，時刻の原点を合わせれば同じ解になる．
 - **同じ軌道の再訪**：ある時間後に同じ状態へ戻ると，その後も同じ運動を繰り返す．ある $T>0$ について $(x(t+T),y(t+T))=(x(t),y(t))$ となる定数でない解を**周期解**，その軌道を**周期軌道**または**閉軌道**という．最小の正の $T$ を周期という．
-- **座標軸上の運動**： $x=0$ なら $x'=0$ であり，被食者数は0のままになる． $y=0$ なら捕食者数が0のままになる．このように，その集合から出発した解が，解の定義されるすべての時刻で同じ集合にとどまるとき，その集合を**不変集合**という．
+- **座標軸上の運動**： $x=0$ なら $\dfrac{dx}{dt}=0$ であり，被食者数は0のままになる． $y=0$ なら捕食者数が0のままになる．このように，その集合から出発した解が，解の定義されるすべての時刻で同じ集合にとどまるとき，その集合を**不変集合**という．
 
 初期値が正の解は，存在する有限の時刻では正のままになる．例えば被食者については， $y(t)$ を一つの解の成分として固定すると，
 
@@ -590,7 +599,7 @@ $$
 
 ````
 
-````{hidden-answer} 演習3の解答例
+````{visible-answer} 演習3の解答例
 
 本文の初期条件だけを平衡点の式に置き換える．
 
@@ -622,13 +631,13 @@ axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
 axes[0].plot(t_eval, x_eq, color="tab:blue", linestyle="--", label="被食者・平衡点")
 axes[0].plot(t_eval, y_eq, color="tab:orange", linestyle="--", label="捕食者・平衡点")
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("個体数 [千個体]")
+axes[0].set_ylabel("個体数 [千体]")
 axes[1].plot(x, y, color="tab:blue", label="基準条件")
 axes[1].plot(x_eq[0], y_eq[0], marker="o", linestyle="none", color="gray", label="平衡点からの解")
 axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
 axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
-axes[1].set_xlabel("被食者 x [千個体]")
-axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].set_xlabel("被食者 x [千体]")
+axes[1].set_ylabel("捕食者 y [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right")
@@ -640,7 +649,7 @@ plt.show()
 
 ![平衡点と変動する解の比較](figs/10/exercise3.png)
 
-**2．変化**：両方の変化率が0なので，被食者45千個体，捕食者30千個体のまま一定となる．
+**2．変化**：両方の変化率が0なので，被食者45[千体]，捕食者30[千体]のまま一定となる．
 
 ````
 
@@ -655,7 +664,7 @@ $$
 \rho(t)=\sqrt{(x(t)-x_*)^2+(y(t)-y_*)^2}
 $$
 
-とする． $\rho$ の単位は千個体である．距離がある正の値 $\varepsilon$ より小さい領域 $\rho<\varepsilon$ を，平衡点の**近傍**として使う．状態空間内の初期状態について，次のように定義する．
+とする． $\rho$ の単位は千体である．距離がある正の値 $\varepsilon$ より小さい領域 $\rho<\varepsilon$ を，平衡点の**近傍**として使う．状態空間内の初期状態について，次のように定義する．
 
 - **安定**：任意の距離 $\varepsilon>0$ に対して，ある $\delta>0$ が存在し，初期状態が $\rho(0)<\delta$ を満たせば，以後のすべての時刻 $t\geq0$ で $\rho(t)<\varepsilon$ となること．初期状態を十分近くに取ることで，解を指定した近さにとどめられる．
 - **漸近安定**：安定であり，さらに，ある $\delta_0>0$ に対して $\rho(0)<\delta_0$ から出発したすべての解が $\rho(t)\to0$ （ $t\to\infty$ ）を満たすこと．近くにとどまり，時間とともに平衡点へ収束する．
@@ -663,7 +672,7 @@ $$
 
 第4回のLogisticモデルでは， $r,K>0$ のとき，正の初期値からの解は平衡点 $K$ へ収束した．今回の二変数のモデルでも，まず平衡点の近くからの解を計算してみる．
 
-正の平衡点から，被食者だけを3千個体増やした初期状態を準備する．
+正の平衡点から，被食者だけを3[千体]増やした初期状態を準備する．
 
 <!-- cell:near_conditions -->
 ```python
@@ -699,12 +708,12 @@ axes[0].plot(t_eval, delta_x, color="tab:blue", label="被食者の偏差")
 axes[0].plot(t_eval, delta_y, color="tab:orange", label="捕食者の偏差")
 axes[0].axhline(0, color="gray", linewidth=0.8)
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("平衡点からの偏差 [千個体]")
+axes[0].set_ylabel("平衡点からの偏差 [千体]")
 axes[1].plot(delta_x, delta_y, color="tab:blue", label="平衡点近傍の軌道")
 axes[1].plot(delta_x[0], delta_y[0], marker="o", linestyle="none", color="black", label="開始点")
 axes[1].plot(0, 0, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
-axes[1].set_xlabel("被食者の偏差 [千個体]")
-axes[1].set_ylabel("捕食者の偏差 [千個体]")
+axes[1].set_xlabel("被食者の偏差 [千体]")
+axes[1].set_ylabel("捕食者の偏差 [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right", fontsize=8)
@@ -728,11 +737,11 @@ plt.show()
 
 ````{note} 演習4：捕食者の減少率の変更
 
-1. 初期条件`state0`と係数 $a,b,d$ を固定し，被食者が30千個体を超えると捕食者が増加するように，自然減少率を設定せよ．変更後の係数を`c_changed`とし，本文の`solve_ivp`で計算した結果を`x_changed, y_changed`へ保存せよ．本文の描画に変更後の解と平衡点を追加した<span style="color:red">時系列と相平面の比較図をNotebookに出力せよ</span>．
+1. 初期条件`state0`と係数 $a,b,d$ を固定し，被食者が30[千体]を超えると捕食者が増加するように，自然減少率を設定せよ．変更後の係数を`c_changed`とし，本文の`solve_ivp`で計算した結果を`x_changed, y_changed`へ保存せよ．本文の描画に変更後の解と平衡点を追加した<span style="color:red">時系列と相平面の比較図をNotebookに出力せよ</span>．
 
 ````
 
-````{hidden-answer} 演習4の解答例
+````{visible-answer} 演習4の解答例
 
 捕食者の増加条件は $x>c/d$ なので， $c_{\mathrm{changed}}/d=30$ となる係数を求める． $c_{\mathrm{changed}}$ は変更後の自然減少率であり，コードでは`c_changed`に対応する．
 
@@ -764,13 +773,13 @@ axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
 axes[0].plot(t_eval, x_changed, color="tab:blue", linestyle="--", label="被食者・変更後")
 axes[0].plot(t_eval, y_changed, color="tab:orange", linestyle="--", label="捕食者・変更後")
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("個体数 [千個体]")
+axes[0].set_ylabel("個体数 [千体]")
 axes[1].plot(x, y, color="tab:blue", label="基準条件")
 axes[1].plot(x_changed, y_changed, color="gray", linestyle="--", label="変更後")
 axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
 axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
-axes[1].set_xlabel("被食者 x [千個体]")
-axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].set_xlabel("被食者 x [千体]")
+axes[1].set_ylabel("捕食者 y [千体]")
 axes[1].plot(c_changed / d, a / b, marker="s", linestyle="none", color="tab:orange", label="変更後の平衡点")
 for ax in axes:
     ax.grid(True)
@@ -783,25 +792,25 @@ plt.show()
 
 ![係数の変更による軌道の変化](figs/10/exercise4.png)
 
-被食者の平衡点 $x_*=c/d$ は45から30千個体へ変わり，捕食者の平衡点 $y_*=a/b=30$ は共通である．捕食者の自然減少率が下がるため，捕食者が増加に転じるのに必要な被食者数も小さくなる．
+被食者の平衡点 $x_*=c/d$ は45[千体]から30[千体]へ変わり，捕食者の平衡点 $y_*=a/b=30$ は共通である．捕食者の自然減少率が下がるため，捕食者が増加に転じるのに必要な被食者数も小さくなる．
 
 ````
 
 ## まとめ
 
-- **進む方向**：ベクトル場は各状態での変化率を，ヌルクラインは増減の切替と平衡点の位置を示す．
-- **軌道と振動**：同じ自律系の異なる軌道は交差せず，閉軌道を周回する解は周期的に変動する．
+- **周期変動の仕組み**：二種の相互作用と増減の切替から周期変動を説明する．周期や波形は，相互作用の係数と初期個体数から定まる解の性質として調べる．
+- **相平面による説明**：ベクトル場とヌルクラインから増減の切替を読み，閉軌道の周回と時系列の繰り返しを対応させる．
 - **安定性**：近くにとどまる安定性と，平衡点へ収束する漸近安定性を区別する．基本モデルの正の平衡点は中心であり，周囲の解は閉軌道を回り続ける．
 
 ## 課題
 
 ````{warning} 課題1：初期個体数の変更
 
-1. 本文の係数と計算期間を固定し，初期個体数を被食者20千個体・捕食者40千個体に変更せよ．初期値を`state0_initial`，計算結果を`x_initial, y_initial`に保存し，本文の描画に変更後の解を追加した<span style="color:red">時系列と相平面の比較図をNotebookに出力せよ</span>．
+1. 本文の係数と計算期間を固定し，初期個体数を被食者20[千体]・捕食者40[千体]に変更せよ．初期値を`state0_initial`，計算結果を`x_initial, y_initial`に保存し，本文の描画に変更後の解を追加した<span style="color:red">時系列と相平面の比較図をNotebookに出力せよ</span>．
 
 ````
 
-````{hidden-answer} 課題1の解答例
+````{visible-answer} 課題1の解答例
 
 本文の計算で，初期値のリストを変更する．
 
@@ -833,13 +842,13 @@ axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
 axes[0].plot(t_eval, x_initial, color="tab:blue", linestyle="--", label="被食者・変更後")
 axes[0].plot(t_eval, y_initial, color="tab:orange", linestyle="--", label="捕食者・変更後")
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("個体数 [千個体]")
+axes[0].set_ylabel("個体数 [千体]")
 axes[1].plot(x, y, color="tab:blue", label="基準条件")
 axes[1].plot(x_initial, y_initial, color="gray", linestyle="--", label="変更後")
 axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
 axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="正の平衡点")
-axes[1].set_xlabel("被食者 x [千個体]")
-axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].set_xlabel("被食者 x [千体]")
+axes[1].set_ylabel("捕食者 y [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right")
@@ -861,12 +870,12 @@ plt.show()
 
 $$
 \begin{aligned}
-\frac{dx}{dt}&=ax\left(1-\frac{x}{K}\right)-bxy,\\
-\frac{dy}{dt}&=-cy+dxy
+\dfrac{dx}{dt}&=ax\left(1-\frac{x}{K}\right)-bxy,\\
+\dfrac{dy}{dt}&=-cy+dxy
 \end{aligned}
 $$
 
-となる． $K>0$ は被食者の環境収容力（千個体）であり，他の記号は本文と同じ量を表す．ここでは $K=100$ を与え，初期条件と他の係数を本文と同じにする．
+となる． $K>0$ は被食者の環境収容力（千体）であり，他の記号は本文と同じ量を表す．ここでは $K=100$ を与え，初期条件と他の係数を本文と同じにする．
 
 正の平衡点では捕食者の式から $x_*=c/d$ となる．これを被食者の式に代入すると，
 
@@ -884,7 +893,7 @@ $$
 
 ````
 
-````{hidden-answer} 課題2の解答例
+````{visible-answer} 課題2の解答例
 
 **1．右辺の変更と数値解**
 
@@ -903,7 +912,7 @@ def logistic_predator_rhs(t, state, a, b, c, d, K):
     return [dxdt, dydt]
 ```
 
-環境収容力を100千個体に設定する．
+環境収容力を100[千体]に設定する．
 
 <!-- cell:hw2_conditions -->
 ```python
@@ -937,14 +946,14 @@ axes[0].plot(t_eval, y, color="tab:orange", label="捕食者")
 axes[0].plot(t_eval, x_limited, color="tab:blue", linestyle="--", label="被食者・変更後")
 axes[0].plot(t_eval, y_limited, color="tab:orange", linestyle="--", label="捕食者・変更後")
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("個体数 [千個体]")
+axes[0].set_ylabel("個体数 [千体]")
 axes[1].plot(x, y, color="tab:blue", label="基準条件")
 axes[1].plot(x_limited, y_limited, color="gray", linestyle="--", label="変更後")
 axes[1].plot(x[0], y[0], marker="o", linestyle="none", color="black", label="開始点")
 axes[1].plot(c / d, a / b, marker="x", linestyle="none", color="tab:orange", label="基本モデルの平衡点")
 axes[1].plot(c / d, (a / b) * (1 - c / (d * K)), marker="s", linestyle="none", color="tab:orange", label="資源制約ありの平衡点")
-axes[1].set_xlabel("被食者 x [千個体]")
-axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].set_xlabel("被食者 x [千体]")
+axes[1].set_ylabel("捕食者 y [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right")
@@ -978,14 +987,14 @@ $$
 \xi=x-x_*,\qquad \eta=y-y_*
 $$
 
-と置く． $\xi,\eta$ の単位は千個体であり，本文の`delta_x, delta_y`に対応する．
+と置く． $\xi,\eta$ の単位は千体であり，本文の`delta_x, delta_y`に対応する．
 
 $x=x_*+\xi$ ， $y=y_*+\eta$ を元の方程式へ代入し， $a-by_*=0$ ， $-c+dx_*=0$ を使うと，
 
 $$
 \begin{aligned}
-\xi'&=-b x_*\eta-b\xi\eta,\\
-\eta'&=d y_*\xi+d\xi\eta.
+\dfrac{d\xi}{dt}&=-b x_*\eta-b\xi\eta,\\
+\dfrac{d\eta}{dt}&=d y_*\xi+d\xi\eta.
 \end{aligned}
 $$
 
@@ -996,23 +1005,25 @@ $$
 偏差の積を含む項を省いた近似式は，
 
 $$
-\xi'\approx-\frac{bc}{d}\eta,\qquad
-\eta'\approx\frac{ad}{b}\xi
+\dfrac{d\xi}{dt}\approx-\frac{bc}{d}\eta,\qquad
+\dfrac{d\eta}{dt}\approx\frac{ad}{b}\xi
 $$
 
-となる．線形近似の解を $u(t),v(t)$ （千個体）と書くと，それらは次の連立方程式を満たす．
+となる．線形近似の解を $u(t),v(t)$ （千体）と書くと，それらは次の連立方程式を満たす．
 
 $$
-u'=-\frac{bc}{d}v,\qquad v'=\frac{ad}{b}u.
+\dfrac{du}{dt}=-\frac{bc}{d}v,\qquad \dfrac{dv}{dt}=\frac{ad}{b}u.
 $$
 
 **単振動**は，一定の角周波数で正弦・余弦の形に変化する運動である． $\omega>0$ を角周波数（ラジアン/年）とすると，
 
 $$
-u''+\omega^2u=0
+\dfrac{d^2u}{dt^2}+\omega^2u=0
 $$
 
-の一般解は $u(t)=A_0\cos(\omega t)+B_0\sin(\omega t)$ であり，周期は $2\pi/\omega$ となる． $A_0,B_0$ は初期条件で定まる定数で，単位は千個体である．
+の一般解は $u(t)=A_0\cos(\omega t)+B_0\sin(\omega t)$ であり，周期は $2\pi/\omega$ となる． $A_0,B_0$ は初期条件で定まる定数で，単位は千体である．
+
+ここで現れる正弦・余弦関数は，相互作用を表す微分方程式を線形化して得られる解の形である．
 
 今回の線形近似では $\omega=\sqrt{ac}$ となるため，平衡点近傍の周期を
 
@@ -1042,7 +1053,7 @@ print(f"平衡点近傍の周期の近似値: {period_linear:.2f} 年")
 (lv-first-integral)=
 ### 基本モデルの保存量
 
-**保存量**は，解に沿って時間が進んでも値が変わらない量をいう．基本モデルの正の解について，基準量 $x_{\mathrm{ref}}=y_{\mathrm{ref}}=1$ 千個体を置き，次の関数を考える．
+**保存量**は，解に沿って時間が進んでも値が変わらない量をいう．基本モデルの正の解について，基準量 $x_{\mathrm{ref}}=y_{\mathrm{ref}}=1$ [千体]を置き，次の関数を考える．
 
 $$
 H(x,y)=dx-c\log(x/x_{\mathrm{ref}})+by-a\log(y/y_{\mathrm{ref}})
@@ -1053,17 +1064,17 @@ $$
 - **等高線**：関数が同じ値を取る点を結んだ曲線．ここでは，定数 $C$ に対して $H(x,y)=C$ を満たす点の集合である．保存量が一定なら，解の軌道は一つの等高線上にとどまる．
 - **偏微分**：他の変数を固定して一つの変数について微分すること．例えば $\partial H/\partial x$ は $y$ を固定した微分を表す．
 
-等高線は`ax.contour(X_H, Y_H, H_grid, levels=[H[0]])`で描ける．`X_H, Y_H`は格子点の座標，`H_grid`は各格子点の保存量であり，`levels`には描く等高線の値をリストで渡す．対数の引数を正にするため，格子の開始値は1千個体とする．
+等高線は`ax.contour(X_H, Y_H, H_grid, levels=[H[0]])`で描ける．`X_H, Y_H`は格子点の座標，`H_grid`は各格子点の保存量であり，`levels`には描く等高線の値をリストで渡す．対数の引数を正にするため，格子の開始値は1[千体]とする．
 
 ````{note} 発展課題1：保存量と数値計算
 
-1. 連鎖律と基本モデルの方程式から，<span style="color:red">$dH(x(t),y(t))/dt=0$ を証明せよ</span>．
+1. 連鎖律と基本モデルの方程式から， $\color{red}\dfrac{d}{dt}H(x(t),y(t))=0$ <span style="color:red">を証明せよ</span>．
 2. 本文の`x, y`から保存量を計算せよ．左に初期値との差，右に保存量の等高線と本文の軌道を描いた<span style="color:red">比較図をNotebookに出力せよ</span>．
-3. 他方の変数を固定して $H$ を微分し，<span style="color:red">正の領域での最小点が $(c/d,a/b)$ であることを示せ</span>．
+3. 他方の変数を固定して $H$ を微分し，<span style="color:red">正の領域での最小点が</span> $\color{red}\left(\dfrac{c}{d},\dfrac{a}{b}\right)$ <span style="color:red">であることを示せ</span>．
 
 ````
 
-````{hidden-answer} 発展課題1の解答例
+````{visible-answer} 発展課題1の解答例
 
 **1．主張**
 
@@ -1071,10 +1082,10 @@ $$
 
 **証明・ステップ1：連鎖律**
 
-基準量は定数なので， $\log(x/x_{\mathrm{ref}})$ の時間微分は $x'/x$ ， $\log(y/y_{\mathrm{ref}})$ の時間微分は $y'/y$ となる．各項を微分すると，
+基準量は定数なので， $\log(x/x_{\mathrm{ref}})$ の時間微分は $\dfrac{1}{x}\dfrac{dx}{dt}$ ， $\log(y/y_{\mathrm{ref}})$ の時間微分は $\dfrac{1}{y}\dfrac{dy}{dt}$ となる．各項を微分すると，
 
 $$
-\frac{dH}{dt}=(d-c/x)x'+(b-a/y)y'.
+\frac{dH}{dt}=(d-c/x)\dfrac{dx}{dt}+(b-a/y)\dfrac{dy}{dt}.
 $$
 
 **証明・ステップ2：方程式の代入**
@@ -1147,8 +1158,8 @@ axes[0].set_title("保存量の数値誤差")
 axes[1].contour(X_H, Y_H, H_grid, levels=H_levels, colors="gray", linestyles="--")
 axes[1].plot(x, y, color="tab:blue", label="本文の軌道")
 axes[1].plot(x_star, y_star, marker="x", linestyle="none", color="tab:orange", label="Hの最小点")
-axes[1].set_xlabel("被食者 x [千個体]")
-axes[1].set_ylabel("捕食者 y [千個体]")
+axes[1].set_xlabel("被食者 x [千体]")
+axes[1].set_ylabel("捕食者 y [千体]")
 axes[1].set_title("保存量の等高線と軌道")
 axes[1].legend(loc="upper right")
 for ax in axes:
@@ -1207,24 +1218,24 @@ $x$ または $y$ が0に近づくと対数の項により $H\to\infty$ とな�
 
 ````{note} 発展課題2：線形近似による周期の説明
 
-1. 補足の線形近似の連立方程式から，<span style="color:red">$u''+ac\,u=0$ と周期 $T_0=2\pi/\sqrt{ac}$ を導け</span>．
-2. 本文の平衡点近傍の計算を使い，被食者の自然増加率を半分にせよ．変更後の係数を`a_slow`とし，他の係数は固定せよ．初期値は変更後の正の平衡点から被食者だけを3千個体増やした状態とせよ．各条件の平衡点からの偏差を使い，線形近似の周期も凡例に表示した<span style="color:red">被食者の偏差の時系列と相平面の比較図をNotebookに出力せよ</span>．
+1. 補足の線形近似の連立方程式から， $\color{red}\dfrac{d^2u}{dt^2}+ac\,u=0$ <span style="color:red">と周期</span> $\color{red}T_0=\dfrac{2\pi}{\sqrt{ac}}$ <span style="color:red">を導け</span>．
+2. 本文の平衡点近傍の計算を使い，被食者の自然増加率を半分にせよ．変更後の係数を`a_slow`とし，他の係数は固定せよ．初期値は変更後の正の平衡点から被食者だけを3[千体]増やした状態とせよ．各条件の平衡点からの偏差を使い，線形近似の周期も凡例に表示した<span style="color:red">被食者の偏差の時系列と相平面の比較図をNotebookに出力せよ</span>．
 ````
 
-````{hidden-answer} 発展課題2の解答例
+````{visible-answer} 発展課題2の解答例
 
 **1．線形近似の周期**
 
 **主張**
 
-正の係数 $a,b,c,d$ に対する線形系 $u'=-(bc/d)v$ ， $v'=(ad/b)u$ の定数でない解は，周期 $2\pi/\sqrt{ac}$ を持つ．
+正の係数 $a,b,c,d$ に対する線形系 $\dfrac{du}{dt}=-(bc/d)v$ ， $\dfrac{dv}{dt}=(ad/b)u$ の定数でない解は，周期 $2\pi/\sqrt{ac}$ を持つ．
 
 **証明・ステップ1：二階微分方程式**
 
 第1式を時間で微分し，第2式を代入すると，
 
 $$
-u''=-\frac{bc}{d}v'
+\dfrac{d^2u}{dt^2}=-\frac{bc}{d}\dfrac{dv}{dt}
 =-\frac{bc}{d}\frac{ad}{b}u=-ac\,u.
 $$
 
@@ -1236,11 +1247,11 @@ $$
 u(t)=A_0\cos(\sqrt{ac}\,t)+B_0\sin(\sqrt{ac}\,t)
 $$
 
-となり，周期は $2\pi/\sqrt{ac}$ である． $v=-(d/(bc))u'$ も同じ周期を持つ．
+となり，周期は $2\pi/\sqrt{ac}$ である． $v=-(d/(bc))\dfrac{du}{dt}$ も同じ周期を持つ．
 
 **初期条件の確認**
 
-本文と同じ偏差 $u(0)=3,v(0)=0$ の場合， $u'(0)=0$ なので $A_0=3,B_0=0$ となる．平衡点の近くの偏差の周期を見積もる式である．
+本文と同じ偏差 $u(0)=3,v(0)=0$ の場合， $\left.\dfrac{du}{dt}\right|_{t=0}=0$ なので $A_0=3,B_0=0$ となる．平衡点の近くの偏差の周期を見積もる式である．
 
 **2．増加率を変更した場合**
 
@@ -1297,12 +1308,12 @@ fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].plot(t_eval, delta_x, color="tab:blue", label=f"基準：近似周期{period_linear:.2f}年")
 axes[0].plot(t_eval, delta_x_slow, color="tab:orange", linestyle="--", label=f"増加率を半分：近似周期{period_slow:.2f}年")
 axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("被食者の平衡点からの偏差 [千個体]")
+axes[0].set_ylabel("被食者の平衡点からの偏差 [千体]")
 axes[1].plot(delta_x, delta_y, color="tab:blue", label="基準条件")
 axes[1].plot(delta_x_slow, delta_y_slow, color="tab:orange", linestyle="--", label="増加率を半分")
 axes[1].plot(0, 0, marker="x", linestyle="none", color="black", label="各条件の正の平衡点")
-axes[1].set_xlabel("被食者の平衡点からの偏差 [千個体]")
-axes[1].set_ylabel("捕食者の平衡点からの偏差 [千個体]")
+axes[1].set_xlabel("被食者の平衡点からの偏差 [千体]")
+axes[1].set_ylabel("捕食者の平衡点からの偏差 [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right", fontsize=8)
