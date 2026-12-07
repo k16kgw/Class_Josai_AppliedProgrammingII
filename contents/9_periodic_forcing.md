@@ -267,7 +267,7 @@ $$
 1. 振幅と周期を固定し，元の波形の山が，周期の4分の1に当たる時間だけ**後の時刻**に現れるように，波形全体を右へずらせ．移動する時間を`time_shift`，移動後の計算結果を`s_shift`に保存し，本文のコードから位相を設定して，元の波形と重ねた<span style="color:red">比較図をNotebookに出力せよ</span>．
 ````
 
-````{hidden-answer} 演習1の解答例
+````{visible-answer} 演習1の解答例
 
 周期を基準に移動時間を決め，後の時刻へ移すため位相を負にする．
 
@@ -385,7 +385,7 @@ print("係数 b0, b1, bs, bc:", beta.round(2))
 ```
 ````
 
-````{hidden-answer} 演習2の解答例
+````{visible-answer} 演習2の解答例
 
 **1．周期モデルの関数**
 
@@ -488,7 +488,7 @@ seasonal_component = 【当てはめた曲線から直線部分を除いた値�
 2. 本文の残差の図と比較し，<span style="color:red">周期成分と残差がそれぞれ何を表すかを2文程度で説明せよ</span>．
 ````
 
-````{hidden-answer} 演習3の解答例
+````{visible-answer} 演習3の解答例
 
 **1．周期成分の抽出と図**
 
@@ -638,7 +638,7 @@ $$
 2. 計算開始直後の影響が小さい2〜3年の区間で比較し，係数を小さくしたときの<span style="color:red">振幅と山の時刻の変化を2文程度で説明せよ</span>．
 ````
 
-````{hidden-answer} 演習4の解答例
+````{visible-answer} 演習4の解答例
 
 本文の係数だけを変え，同じ初期値と入力で計算する．
 
@@ -800,7 +800,7 @@ RMSE: 0.00 万人/月
 2. 本文の描画コードに直線モデルの結果を追加し，<span style="color:red">観測値・二つの計算値・残差の比較図をNotebookに出力せよ</span>．
 ````
 
-````{hidden-answer} 課題1の解答例
+````{visible-answer} 課題1の解答例
 
 **1．RMSEの比較**
 
@@ -877,7 +877,7 @@ plt.show()
 2. 本文の描画コードを使い，`t_demo`上の入力と推定した応答を曲線で，`t_response`上の人工観測値を点で示せ．推定した応答を`x_est_demo`に保存し，<span style="color:red">三つを重ねた比較図をNotebookに出力せよ</span>．
 ````
 
-````{hidden-answer} 課題2の解答例
+````{visible-answer} 課題2の解答例
 
 **1．緩和係数・時定数・RMSE**
 
@@ -998,7 +998,7 @@ plt.show()
 3. 当てはめの改善と係数の増加を踏まえ，モデルを比較するために<span style="color:red">追加で確認したいことを一つ述べよ</span>．
 ````
 
-````{hidden-answer} 発展課題1の解答例
+````{visible-answer} 発展課題1の解答例
 
 **1．RMSEの比較**
 
@@ -1071,7 +1071,7 @@ plt.show()
 3. 周期解の振幅を $B=\sqrt{a^2+b^2}$ とする．入力の $A,T$ が既知のとき， $0<B<A$ から $\lambda$ を求める式を導き， $B$ が $A$ に近いと推定値が観測誤差に敏感になる理由を，<span style="color:red">式とその説明を用いて答えよ</span>．
 ````
 
-````{hidden-answer} 発展課題2の解答例
+````{visible-answer} 発展課題2の解答例
 
 **1．主張**
 
