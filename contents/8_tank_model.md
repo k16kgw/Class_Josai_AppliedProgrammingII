@@ -33,9 +33,7 @@ downloads:
 - **モデルの発展**：二つの貯留量を状態変数として計算し，異なる速さで減衰する流出を表せる．
 - **比較と評価**：同じデータ・誤差指標で二つのモデルを比較し，係数を固定した未使用データへの適用結果を報告できる．
 
-<!--
-105分の目安：準備・降水量と流入量の確認15分，単位と単一タンク・演習1に20分，推定・演習2に20分，並列2タンク・演習3・4に30分，別年への適用とまとめ・課題に20分．補足・発展課題は自主学習用．
--->
+% 105分の目安：準備・降水量と流入量の確認15分，単位と単一タンク・演習1に20分，推定・演習2に20分，並列2タンク・演習3・4に30分，別年への適用とまとめ・課題に20分．補足・発展課題は自主学習用．
 
 ## 準備
 
@@ -111,7 +109,7 @@ applied_programming_ii/
 
 5. 次のコードをNotebookの最初のコードセルにまとめて入力し，実行せよ．ライブラリと保存先を設定し，必要なCSVを確認する．
 
-<!-- cell:setup -->
+% cell:setup
 ```python
 from pathlib import Path
 
@@ -153,7 +151,7 @@ print("降水量データの有無:", (DATA_DIR / "precipitation_chichibu_daily.
 
 二つのCSVを読み込む．
 
-<!-- cell:read -->
+% cell:read
 ```python
 dam = pd.read_csv(DATA_DIR / "dam_urayama_daily.csv", parse_dates=["date"])
 rain = pd.read_csv(DATA_DIR / "precipitation_chichibu_daily.csv", parse_dates=["date"])
@@ -161,7 +159,7 @@ rain = pd.read_csv(DATA_DIR / "precipitation_chichibu_daily.csv", parse_dates=["
 
 降水量データの先頭5行を確認し，列名と値の形式を把握する．
 
-<!-- cell:rain_head -->
+% cell:rain_head
 ```python
 print(rain.head())
 ```
@@ -182,7 +180,7 @@ print(rain.head())
 
 全期間の行数・欠損値と，日降水量の基本統計量を確認する．
 
-<!-- cell:rain_summary -->
+% cell:rain_summary
 ```python
 print("期間:", rain["date"].min().date(), "〜", rain["date"].max().date())
 print("行数:", len(rain))
@@ -217,7 +215,7 @@ max       511.00
 
 2019年を取り出し，同じ日付の観測値を対応させる形でデータを結合する．
 
-<!-- cell:prepare -->
+% cell:prepare
 ```python
 year = 2019
 dam_year = dam[dam["date"].dt.year == year].reset_index(drop=True)
@@ -250,7 +248,7 @@ data = pd.merge(dam_year, rain_year, on="date", how="inner")
 
 期間・行数・欠損値・日付の間隔を確認する．
 
-<!-- cell:inspect -->
+% cell:inspect
 ```python
 print("期間:", data["date"].min().date(), "〜", data["date"].max().date())
 print("行数:", len(data))
@@ -278,7 +276,7 @@ precipitation_mm    0
 
 第6回と同じ単位換算関数を用意し，時刻と観測量の配列を作る．
 
-<!-- cell:arrays -->
+% cell:arrays
 ```python
 SECONDS_PER_DAY = 24 * 60 * 60
 
@@ -292,7 +290,7 @@ qin_obs = m3s_to_1000m3_per_day(data["inflow_m3s"].values)  # 観測流入量 [�
 
 上段に降水量，下段にダムへの流入量を描く．
 
-<!-- cell:rain_plot -->
+% cell:rain_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].bar(data["date"], rain_obs, color="tab:blue", width=1.0)
@@ -338,7 +336,7 @@ $$
 
 集水面積を設定し，年合計の水量を確認する．
 
-<!-- cell:volume -->
+% cell:volume
 ```python
 AREA_KM2 = 51.6  # 集水面積 [km^2]
 rain_volume = AREA_KM2 * rain_obs  # 流域への降水の水量 [千m^3/日]
@@ -387,7 +385,7 @@ $Q_0$ は初日の観測値に固定する．初期貯留量は候補の $k$ ご
 
 降水入力を補間し，保存則の右辺を返す関数を定義する．
 
-<!-- cell:tank_rhs -->
+% cell:tank_rhs
 ```python
 def tank_rhs(t, S, t_data, rain_data, c, k):
     rain_input = c * AREA_KM2 * np.interp(t, t_data, rain_data)
@@ -396,7 +394,7 @@ def tank_rhs(t, S, t_data, rain_data, c, k):
 
 係数と初日の流入量から初期貯留量を設定し，計算した貯留量を流出量へ換算する．
 
-<!-- cell:simulate_tank -->
+% cell:simulate_tank
 ```python
 def simulate_tank(theta, t_data, rain_data, q0):
     c, k = theta
@@ -445,7 +443,7 @@ $$
 
 初日の流出量を100千m³/日，係数を0.2/日とし，30日間の無降雨の流出量を計算する．
 
-<!-- cell:dry -->
+% cell:dry
 ```python
 t_demo = np.arange(31, dtype=float)  # 時刻 [日]
 rain_demo = np.zeros(len(t_demo))  # 降水強度 [mm/日]
@@ -467,7 +465,7 @@ print(f"5日後の流出量: {q_demo[5]:.2f} 千m^3/日")
 
 **時定数をグラフから確認する**ため，横軸を経過日数，縦軸を計算した流出量として，雨が止んだ後の減衰を青い曲線で描く．さらに，初期流出量の $1/e$ に当たる約36.79千m³/日の位置に灰色の水平な破線を引く．曲線がこの水平線と交わる時刻が時定数であり，今回は5日になる．
 
-<!-- cell:dry_plot -->
+% cell:dry_plot
 ```python
 fig, ax = plt.subplots(figsize=(8, 4.5))
 ax.plot(t_demo, q_demo, color="tab:blue", label=f"k = {k_demo:.1f} /日")
@@ -511,7 +509,7 @@ q_fast = 【k=0.5として流出量を求める関数呼び出し】
 
 初日の流出量をそろえ，係数だけを変更する．初期貯留量は関数内で各係数に合わせて設定される．
 
-<!-- cell:answer1_calc -->
+% cell:answer1_calc
 ```python
 q_slow = simulate_tank((0.7, 0.1), t_demo, rain_demo, q0_demo)
 q_fast = simulate_tank((0.7, 0.5), t_demo, rain_demo, q0_demo)
@@ -519,7 +517,7 @@ q_fast = simulate_tank((0.7, 0.5), t_demo, rain_demo, q0_demo)
 
 本文の描画に2本の流出量を指定する．
 
-<!-- cell:answer1_plot -->
+% cell:answer1_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 2-3
@@ -557,7 +555,7 @@ $k=0.5$ /日の方が速く減衰し，時定数は $1/0.5=2$ 日である． $k
 
 残差関数を定義する．
 
-<!-- cell:residuals -->
+% cell:residuals
 ```python
 def residuals_tank(theta, t_data, rain_data, qin_data, fit_mask):
     q_model = simulate_tank(theta, t_data, rain_data, qin_data[0])
@@ -568,7 +566,7 @@ def residuals_tank(theta, t_data, rain_data, qin_data, fit_mask):
 
 2019年の全日を推定対象とし，係数の開始値と範囲を設定する．
 
-<!-- cell:fit_setup -->
+% cell:fit_setup
 ```python
 fit_mask = np.ones(len(t_data), dtype=bool)
 theta_initial = [0.7, 0.3]  # c，k [1/日]
@@ -579,7 +577,7 @@ bounds_tank = ([0.0, 0.001], [1.0, 5.0])
 
 残差二乗和を小さくする係数を求める．
 
-<!-- cell:fit -->
+% cell:fit
 ```python
 result_tank = least_squares(
     residuals_tank, theta_initial,
@@ -596,7 +594,7 @@ rmse_tank = np.sqrt(np.mean(residual_tank[fit_mask] ** 2))
 
 推定値の末尾や停止理由は実行環境によって異なる場合がある．停止結果，係数，時定数，RMSEを確認する．
 
-<!-- cell:fit_report -->
+% cell:fit_report
 ```python
 print("停止結果:", result_tank.success, result_tank.message)
 print(f"c = {c_hat:.3f}，k = {k_hat:.3f} /日，時定数 = {1 / k_hat:.3f} 日")
@@ -613,7 +611,7 @@ c = 0.867，k = 2.824 /日，時定数 = 0.354 日
 
 2019年の全日で推定した係数を保存する．この後の演習で推定期間を変更しても，本文の比較には保存した係数を使う．
 
-<!-- cell:save_single -->
+% cell:save_single
 ```python
 theta_reference = result_tank.x.copy()
 ```
@@ -628,7 +626,7 @@ theta_reference = result_tank.x.copy()
 
 上段に観測流入量とモデルの流出量，下段に残差を描く．
 
-<!-- cell:single_plot -->
+% cell:single_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(data["date"], qin_obs, color="black", label="観測流入量")
@@ -680,7 +678,7 @@ rmse_valid = 【検証期間のRMSE】
 
 残差関数が取り出す日だけを変更する．計算自体は1月1日から継続する．
 
-<!-- cell:answer2_calc -->
+% cell:answer2_calc
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1-3
@@ -703,7 +701,7 @@ rmse_valid = np.sqrt(np.mean(residual_tank[valid_mask] ** 2))
 
 係数と，推定に使った期間・未使用期間の誤差を表示する．
 
-<!-- cell:answer2_report -->
+% cell:answer2_report
 ```python
 print(f"c = {c_hat:.3f}，k = {k_hat:.3f} /日")
 print(f"訓練期間のRMSE: {rmse_train:.1f} 千m^3/日")
@@ -722,7 +720,7 @@ c = 0.618，k = 0.704 /日
 
 本文の描画に，検証期間の背景を加える．
 
-<!-- cell:answer2_plot -->
+% cell:answer2_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 6,10
@@ -875,7 +873,7 @@ print(f"5日後の合計流出量: {q2_demo[5]:.2f} 千m^3/日")
 
 各タンクの変化率は，分配された雨水の入力から，そのタンクの流出量を引いて求める．
 
-<!-- cell:tank2_rhs -->
+% cell:tank2_rhs
 ```{code-block} python
 :linenos:
 :emphasize-lines: 2,4
@@ -889,7 +887,7 @@ def tank2_rhs(t, S, t_data, rain_data, c, k1, k2, f):
 
 無降雨では入力が0になるので，それぞれの貯留量は流出量の分だけ減る．設問の値で変化率を確認する．
 
-<!-- cell:answer3_rhs_check -->
+% cell:answer3_rhs_check
 ```python
 rates_demo = tank2_rhs(0.0, [120.0, 400.0], t_demo, rain_demo, 0.7, 0.5, 0.1, 0.6)
 print(f"第1タンクの変化率: {rates_demo[0]:.1f} 千m^3/日")
@@ -907,7 +905,7 @@ print(f"第2タンクの変化率: {rates_demo[1]:.1f} 千m^3/日")
 
 初日の流出量を割合`f`と`1 - f`で分け，それぞれを流出係数で割って初期貯留量を求める．計算後は，二つの貯留量から得られる流出量を足し合わせる．
 
-<!-- cell:simulate_tank2 -->
+% cell:simulate_tank2
 ```{code-block} python
 :linenos:
 :emphasize-lines: 3-4,6-7,10
@@ -927,7 +925,7 @@ def simulate_tank2(theta, t_data, rain_data, q0):
 
 本文で用意した無降雨の入力を与え，合計流出量を確認する．
 
-<!-- cell:answer3_flow_check -->
+% cell:answer3_flow_check
 ```python
 q2_demo = simulate_tank2((0.7, 0.5, 0.1, 0.6), t_demo, rain_demo, q0_demo)
 print(f"初日の合計流出量: {q2_demo[0]:.2f} 千m^3/日")
@@ -946,7 +944,7 @@ print(f"5日後の合計流出量: {q2_demo[5]:.2f} 千m^3/日")
 
 単一タンクと同じ期間の残差を取り出す関数を定義する．
 
-<!-- cell:residuals2 -->
+% cell:residuals2
 ```python
 def residuals_tank2(theta, t_data, rain_data, qin_data, fit_mask):
     q_model = simulate_tank2(theta, t_data, rain_data, qin_data[0])
@@ -960,7 +958,7 @@ def residuals_tank2(theta, t_data, rain_data, qin_data, fit_mask):
 
 推定対象と範囲，初期値の候補を設定する．
 
-<!-- cell:fit2_setup -->
+% cell:fit2_setup
 ```python
 fit_mask = np.ones(len(t_data), dtype=bool)
 bounds_tank2 = ([0.0, 0.001, 0.001, 0.0], [1.0, 5.0, 5.0, 1.0])
@@ -973,7 +971,7 @@ initial_guesses_2 = [
 
 第7回と同じく開始値ごとに推定し，この三つの中でcostが最も小さい結果を保存する．
 
-<!-- cell:fit2 -->
+% cell:fit2
 ```python
 fit_rows = []
 best_cost = np.inf
@@ -1011,7 +1009,7 @@ print(fit_table.round(3).to_string(index=False))
 
 保存した係数から流出量と残差を計算する．単一タンクも全日で推定した本文の結果を使う．
 
-<!-- cell:two_compare -->
+% cell:two_compare
 ```python
 q_tank = simulate_tank(theta_reference, t_data, rain_obs, qin_obs[0])
 residual_tank = q_tank - qin_obs
@@ -1035,7 +1033,7 @@ print(f"並列2タンクのRMSE: {rmse_tank2:.1f} 千m^3/日")
 
 二つのモデルの流入量と残差を，同じ軸で比較する．
 
-<!-- cell:compare_plot -->
+% cell:compare_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(data["date"], qin_obs, color="black", label="観測流入量")
@@ -1083,7 +1081,7 @@ print(f"番号を入れ替えた流出量の最大差: {max_difference:.4f} 千m
 
 雨水と初日の流量の分け方も交換するため，二つのタンクの役割が入れ替わり，合計流出量は同じになる．数値計算では積分誤差の範囲で差が生じることがある．
 
-<!-- cell:answer4 -->
+% cell:answer4
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1
@@ -1117,7 +1115,7 @@ print(f"番号を入れ替えた流出量の最大差: {max_difference:.4f} 千m
 
 並列2タンクの係数も保存する．単一タンクには，演習2の前に保存した`theta_reference`を使う．
 
-<!-- cell:reference -->
+% cell:reference
 ```python
 theta2_reference = result_tank2.x.copy()
 ```
@@ -1126,7 +1124,7 @@ theta2_reference = result_tank2.x.copy()
 
 2020年のデータを取り出し，同じ単位に換算する．
 
-<!-- cell:valid_prepare -->
+% cell:valid_prepare
 ```python
 valid_year = 2020
 dam_valid = dam[dam["date"].dt.year == valid_year].reset_index(drop=True)
@@ -1139,7 +1137,7 @@ q_valid = m3s_to_1000m3_per_day(data_valid["inflow_m3s"].values)  # 観測流入
 
 固定した係数で流出量を計算し，2020年の観測流入量とのRMSEを求める．
 
-<!-- cell:valid_calc -->
+% cell:valid_calc
 ```python
 q_fixed = simulate_tank(theta_reference, t_valid, p_valid, q_valid[0])
 q2_fixed = simulate_tank2(theta2_reference, t_valid, p_valid, q_valid[0])
@@ -1166,7 +1164,7 @@ print(comparison.round(1).to_string(index=False))
 
 2020年の流入量と残差を二つのモデルで比較する．
 
-<!-- cell:valid_plot -->
+% cell:valid_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(data_valid["date"], q_valid, color="black", label="観測流入量")
@@ -1242,7 +1240,7 @@ rmse2_valid = 【並列2タンクの検証期間のRMSE】
 
 本文と同じ初日から計算し，前半の残差だけで係数を選ぶ．
 
-<!-- cell:homework1_single -->
+% cell:homework1_single
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1-3
@@ -1265,7 +1263,7 @@ rmse_valid = np.sqrt(np.mean(residual_tank[valid_mask] ** 2))
 
 本文の並列2タンクの探索を，同じ`fit_mask`で実行する．
 
-<!-- cell:homework1_two -->
+% cell:homework1_two
 ```python
 fit_rows = []
 best_cost = np.inf
@@ -1287,7 +1285,7 @@ print(fit_table.round(3).to_string(index=False))
 
 二つのモデルについて，訓練・検証期間の誤差を同じ表で表示する．
 
-<!-- cell:homework1_report -->
+% cell:homework1_report
 ```python
 q_tank2 = simulate_tank2(result_tank2.x, t_data, rain_obs, qin_obs[0])
 residual_tank2 = q_tank2 - qin_obs
@@ -1315,7 +1313,7 @@ RMSEの単位は千m³/日である．
 
 本文の描画に，7〜12月の背景表示を加える．
 
-<!-- cell:homework1_plot -->
+% cell:homework1_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 7,12
@@ -1435,7 +1433,7 @@ initial_guesses_3 = [
 
 第2タンクへの分配に`g`を掛け，残りを第3タンクへ与える．
 
-<!-- cell:homework2_rhs -->
+% cell:homework2_rhs
 ```{code-block} python
 :linenos:
 :emphasize-lines: 2,6-7
@@ -1453,7 +1451,7 @@ def tank3_rhs(t, S, t_data, rain_data, c, k1, k2, k3, f, g):
 
 同じ分配割合で三つの初期貯留量を求め，数値解から合計流出量へ換算する．
 
-<!-- cell:homework2_simulate -->
+% cell:homework2_simulate
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4-5,7-8,11
@@ -1474,7 +1472,7 @@ def simulate_tank3(theta, t_data, rain_data, q0):
 
 本文の残差関数で，呼び出すモデルを3タンクに変える．
 
-<!-- cell:homework2_residuals -->
+% cell:homework2_residuals
 ```python
 def residuals_tank3(theta, t_data, rain_data, qin_data, fit_mask):
     q_model = simulate_tank3(theta, t_data, rain_data, qin_data[0])
@@ -1485,7 +1483,7 @@ def residuals_tank3(theta, t_data, rain_data, qin_data, fit_mask):
 
 2019年の全日を選び，六つの係数の上下限と探索初期値を設定する．
 
-<!-- cell:homework2_setup -->
+% cell:homework2_setup
 ```python
 fit_mask = np.ones(len(t_data), dtype=bool)
 bounds_tank3 = ([0.0, 0.001, 0.001, 0.001, 0.0, 0.0], [1.0, 5.0, 5.0, 5.0, 1.0, 1.0])
@@ -1498,7 +1496,7 @@ initial_guesses_3 = [
 
 本文と同じ探索の手順で，試した初期値の中からcostが最小の結果を保存する．
 
-<!-- cell:homework2_fit -->
+% cell:homework2_fit
 ```python
 fit_rows3 = []
 best_cost3 = np.inf
@@ -1520,7 +1518,7 @@ print(fit_table3.round(3).to_string(index=False))
 
 出力例：
 
-<!-- output:homework2_fit -->
+% output:homework2_fit
 ```text
 c    k1    k2    k3     f     g  RMSE [千m³/日]  停止条件
 1.0 4.230 0.409 0.378 0.671 0.829       277.051  True
@@ -1530,7 +1528,7 @@ c    k1    k2    k3     f     g  RMSE [千m³/日]  停止条件
 
 保存した2タンクの係数と，推定した3タンクの係数で両年を計算する．
 
-<!-- cell:homework2_compare -->
+% cell:homework2_compare
 ```python
 q2_train = simulate_tank2(theta2_reference, t_data, rain_obs, qin_obs[0])
 q3_train = simulate_tank3(result_tank3.x, t_data, rain_obs, qin_obs[0])
@@ -1553,7 +1551,7 @@ RMSEの単位は千m³/日である．
 
 出力例：
 
-<!-- output:homework2_compare -->
+% output:homework2_compare
 ```text
 モデル  係数の個数  2019年のRMSE  2020年のRMSE
 並列2タンク      4       277.1       316.7
@@ -1566,7 +1564,7 @@ RMSEの単位は千m³/日である．
 
 本文の2020年の比較図で，二つの曲線を2タンクと3タンクの計算結果に置き換える．
 
-<!-- cell:homework2_plot -->
+% cell:homework2_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(data_valid["date"], q_valid, color="black", label="観測流入量")
@@ -1694,7 +1692,7 @@ $$
 
 まず，同じ流出係数の二つのタンクで，割合だけを変えた差を求める．
 
-<!-- cell:advanced_equal -->
+% cell:advanced_equal
 ```python
 q_f02 = simulate_tank2((0.7, 0.2, 0.2, 0.2), t_demo, rain_demo, q0_demo)
 q_f08 = simulate_tank2((0.7, 0.2, 0.2, 0.8), t_demo, rain_demo, q0_demo)
@@ -1703,7 +1701,7 @@ difference_equal = np.abs(q_f02 - q_f08)
 
 流出係数が近い場合も同じ手順で計算する．
 
-<!-- cell:advanced_close -->
+% cell:advanced_close
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1-2
@@ -1716,7 +1714,7 @@ difference_close = np.abs(q_f02 - q_f08)
 
 流出係数が離れた場合も計算し，比較する差の配列をそろえる．
 
-<!-- cell:advanced_separate -->
+% cell:advanced_separate
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1-2
@@ -1729,7 +1727,7 @@ difference_separate = np.abs(q_f02 - q_f08)
 
 本文の2段の描画を使い，上段に流出係数が同じ場合・近い場合，下段に離れた場合の差を描く．
 
-<!-- cell:advanced_plot -->
+% cell:advanced_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(t_demo, difference_equal, color="gray", linestyle="--", label="k1 = k2 = 0.2")

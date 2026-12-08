@@ -31,6 +31,8 @@ jobs:
         uses: actions/setup-python@v4
         with:
           python-version: "3.10"
+      - name: Check MyST comment syntax
+        run: python tools/check_myst_comments.py
       - name: Install MyST + Jupyter Book
         run: |
           npm install -g mystmd

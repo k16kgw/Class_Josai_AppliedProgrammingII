@@ -31,10 +31,8 @@ downloads:
 - **可視化**：時系列・軌道・保存量の等高線を対応させ，初期値や係数を変えた結果を比較できる．
 - **データとの対応**：毛皮取引数と個体数の関係を仮定し，既習の最小二乗法でモデルの係数を推定できる．
 
-<!--
-105分の目安：準備・データの確認10分，仮定・立式と演習1に20分，力学系・ベクトル場・ヌルクラインと演習2に30分，軌道・安定性と演習3に20分，係数の比較と演習4に10分，まとめ・課題説明5分，操作・質問の予備10分．解の一意性と線形化の補足，発展課題は時間が余った場合または自主学習で扱う．
-本文の数値実験は仮想の個体数と係数で行う．課題1では第7回の最小二乗法を再利用して，1900〜1920年の毛皮取引数から係数を推定する．
--->
+% 105分の目安：準備・データの確認10分，仮定・立式と演習1に20分，力学系・ベクトル場・ヌルクラインと演習2に30分，軌道・安定性と演習3に20分，係数の比較と演習4に10分，まとめ・課題説明5分，操作・質問の予備10分．解の一意性と線形化の補足，発展課題は時間が余った場合または自主学習で扱う．
+% 本文の数値実験は仮想の個体数と係数で行う．課題1では第7回の最小二乗法を再利用して，1900〜1920年の毛皮取引数から係数を推定する．
 
 ## 準備
 
@@ -99,7 +97,7 @@ applied_programming_ii/
 
 5. `lotka_volterra.ipynb`の最初のコードセルに，ライブラリと保存先の設定をまとめて入力し，実行せよ．
 
-<!-- cell:setup -->
+% cell:setup
 ```python
 from pathlib import Path
 
@@ -135,14 +133,14 @@ print("データの有無:", (DATA_DIR / "lynx_hare_pelts.csv").exists())
 
 年と二種類の毛皮取引数を`pelts`へ読み込む．
 
-<!-- cell:read -->
+% cell:read
 ```python
 pelts = pd.read_csv(DATA_DIR / "lynx_hare_pelts.csv")
 ```
 
 先頭の行・期間・欠損値を確認する．
 
-<!-- cell:inspect -->
+% cell:inspect
 ```python
 print(pelts.head())
 print("期間:", pelts["year"].min(), "〜", pelts["year"].max(), "行数:", len(pelts))
@@ -150,7 +148,7 @@ print("欠損値の数:")
 print(pelts.isna().sum().to_string())
 ```
 
-<!-- output:inspect -->
+% output:inspect
 ```text
    year  hare_pelts_thousand  lynx_pelts_thousand
 0  1845                19.58                30.09
@@ -171,7 +169,7 @@ lynx_pelts_thousand    0
 
 二種類の毛皮数を，同じ時間軸に描く．
 
-<!-- cell:data_plot -->
+% cell:data_plot
 ```python
 fig, ax = plt.subplots(figsize=(9, 4))
 ax.plot(pelts["year"], pelts["hare_pelts_thousand"], label="カンジキウサギ")
@@ -247,7 +245,7 @@ $$
 
 係数・初期値・出力時刻を準備する．
 
-<!-- cell:conditions -->
+% cell:conditions
 ```python
 a, b, c, d = 0.6, 0.02, 0.9, 0.02
 state0 = [20.0, 18.0]  # 被食者・捕食者の初期個体数 [千体]
@@ -289,7 +287,7 @@ x, y = 【二種の数値解の配列】
 
 増加項と減少項を，方程式と同じ符号で書く．
 
-<!-- cell:rhs -->
+% cell:rhs
 ```python
 def lotka_volterra_rhs(t, state, a, b, c, d):
     x, y = state
@@ -302,7 +300,7 @@ def lotka_volterra_rhs(t, state, a, b, c, d):
 
 準備した右辺と初期値を渡す．`args`の係数は右辺の関数の`state`以降の引数と同じ順に並べる．
 
-<!-- cell:simulate -->
+% cell:simulate
 ```python
 sol = solve_ivp(
     lotka_volterra_rhs, (0.0, 30.0), state0,
@@ -320,7 +318,7 @@ x, y = sol.y
 
 計算の成否，解の配列の形，二種の個体数の最小値を確認する．
 
-<!-- cell:simulate_report -->
+% cell:simulate_report
 ```python
 print("計算の成否:", sol.success)
 print("解の配列の形:", sol.y.shape)
@@ -328,7 +326,7 @@ print(f"被食者の最小個体数: {x.min():.2f} [千体]")
 print(f"捕食者の最小個体数: {y.min():.2f} [千体]")
 ```
 
-<!-- output:simulate_report -->
+% output:simulate_report
 ```text
 計算の成否: True
 解の配列の形: (2, 601)
@@ -501,7 +499,7 @@ $$
 
 被食者数と捕食者数の格子を作り，各点で二つの変化率を求める．
 
-<!-- cell:field_grid -->
+% cell:field_grid
 ```python
 x_grid = np.linspace(0.0, 100.0, 11)
 y_grid = np.linspace(0.0, 80.0, 9)
@@ -516,7 +514,7 @@ h_arrow = 0.05
 
 `ax.quiver`は指定した各点からベクトルを矢印として描く．ここでは各点の変化率に短い時間`h_arrow`を掛け，横・縦方向の変位を矢印で示す．
 
-<!-- cell:field_plot -->
+% cell:field_plot
 ```python
 fig, ax = plt.subplots(figsize=(8, 6))
 ax.quiver(X_grid, Y_grid, h_arrow * DX, h_arrow * DY,
@@ -660,7 +658,7 @@ plt.show()
 
 左に二種の時系列，右に同じ解の相平面を描く．
 
-<!-- cell:base_plot -->
+% cell:base_plot
 ```python
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].plot(t_eval, x, label="被食者")
@@ -792,7 +790,7 @@ $$
 
 正の平衡点から，被食者だけを3[千体]増やした初期状態を準備する．
 
-<!-- cell:near_conditions -->
+% cell:near_conditions
 ```python
 x_star, y_star = c / d, a / b
 state0_near = [x_star + 3.0, y_star]
@@ -800,7 +798,7 @@ state0_near = [x_star + 3.0, y_star]
 
 本文と同じ右辺・係数・計算区間で，平衡点近傍の数値解を求める．
 
-<!-- cell:near_calc -->
+% cell:near_calc
 ```python
 sol_near = solve_ivp(
     lotka_volterra_rhs, (0.0, 30.0), state0_near,
@@ -811,7 +809,7 @@ x_near, y_near = sol_near.y
 
 平衡点からの**偏差**を，平衡点の値を引いた差として求める．
 
-<!-- cell:near_deviation -->
+% cell:near_deviation
 ```python
 delta_x = x_near - x_star
 delta_y = y_near - y_star
@@ -819,7 +817,7 @@ delta_y = y_near - y_star
 
 偏差の時系列を左，相平面上の軌道を右に描く．右の図では原点が正の平衡点に対応する．
 
-<!-- cell:near_plot -->
+% cell:near_plot
 ```python
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].plot(t_eval, delta_x, label="被食者の偏差")
@@ -867,7 +865,7 @@ plt.show()
 
 捕食者の増加条件は $x>c/d$ なので， $c_{\mathrm{changed}}/d=30$ となる係数を求める． $c_{\mathrm{changed}}$ は変更後の自然減少率であり，コードでは`c_changed`に対応する．
 
-<!-- cell:ex4_calc -->
+% cell:ex4_calc
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1
@@ -883,7 +881,7 @@ x_changed, y_changed = sol_changed.y
 
 本文の図へ変更後の解と平衡点を追加する．
 
-<!-- cell:ex4_plot -->
+% cell:ex4_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4,5,9,14
@@ -1154,7 +1152,7 @@ $$
 
 被食者の自然増加項に環境収容力を加える．捕食の項と捕食者の式は本文と共通である．
 
-<!-- cell:hw2_rhs -->
+% cell:hw2_rhs
 ```{code-block} python
 :linenos:
 :emphasize-lines: 3
@@ -1169,14 +1167,14 @@ def logistic_predator_rhs(t, state, a, b, c, d, K):
 
 環境収容力を100[千体]に設定する．
 
-<!-- cell:hw2_conditions -->
+% cell:hw2_conditions
 ```python
 K = 100.0
 ```
 
 本文の計算で右辺の関数を変更し，`args`の末尾に`K`を加える．
 
-<!-- cell:hw2_calc -->
+% cell:hw2_calc
 ```python
 sol_limited = solve_ivp(
     logistic_predator_rhs, (0.0, 30.0), state0,
@@ -1189,7 +1187,7 @@ x_limited, y_limited = sol_limited.y
 
 本文の時系列と相平面に，資源制約を加えた解を重ねる．相平面には準備節で求めた変更後の平衡点も加える．
 
-<!-- cell:hw2_plot -->
+% cell:hw2_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4,5,9,12
@@ -1322,13 +1320,13 @@ $$
 
 本文の係数から周期の近似値を求める．
 
-<!-- cell:linear_period -->
+% cell:linear_period
 ```python
 period_linear = 2 * np.pi / np.sqrt(a * c)
 print(f"平衡点近傍の周期の近似値: {period_linear:.2f} 年")
 ```
 
-<!-- output:linear_period -->
+% output:linear_period
 ```text
 平衡点近傍の周期の近似値: 8.55 年
 ```
@@ -1421,7 +1419,7 @@ $$
 数値解では近似誤差により保存量に小さなずれが生じる．基準量を与え，本文の解から保存量と初期値との差を計算する．
 
 
-<!-- cell:advanced_calc -->
+% cell:advanced_calc
 ```python
 x_ref, y_ref = 1.0, 1.0
 H = d * x - c * np.log(x / x_ref) + b * y - a * np.log(y / y_ref)
@@ -1431,14 +1429,14 @@ print(f"保存量の最大のずれ: {np.max(np.abs(H_error)):.2e} 1/年")
 
 - **コードの補足**：`np.log`は自然対数を計算する．`H[0]`は計算開始時の保存量であり，`H - H[0]`で全時刻の値との差を求める．
 
-<!-- output:advanced_calc -->
+% output:advanced_calc
 ```text
 保存量の最大のずれ: 2.52e-08 1/年
 ```
 
 保存量の格子を作る．本文の軌道を通る値`H[0]`と，平衡点に近い二つの値の等高線を選ぶ．
 
-<!-- cell:advanced_grid -->
+% cell:advanced_grid
 ```python
 x_H = np.linspace(1.0, 105.0, 201)
 y_H = np.linspace(1.0, 85.0, 181)
@@ -1450,7 +1448,7 @@ H_levels = [H_star + 0.04, H_star + 0.15, H[0]]
 
 左に保存量のずれ，右に等高線と数値解の軌道を描く．
 
-<!-- cell:advanced_plot -->
+% cell:advanced_plot
 ```python
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].plot(t_eval, H_error)
@@ -1559,7 +1557,7 @@ $$
 
 本文の初期条件の準備で，自然増加率を半分にし，新しい平衡点を計算する．
 
-<!-- cell:advanced2_conditions -->
+% cell:advanced2_conditions
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1
@@ -1572,7 +1570,7 @@ state0_slow = [x_star_slow + 3.0, y_star_slow]
 
 本文と同じ計算で，変更後の係数を渡す．
 
-<!-- cell:advanced2_calc -->
+% cell:advanced2_calc
 ```python
 sol_slow = solve_ivp(
     lotka_volterra_rhs, (0.0, 30.0), state0_slow,
@@ -1583,7 +1581,7 @@ x_slow, y_slow = sol_slow.y
 
 変更後の平衡点からの偏差と，線形近似による周期を計算する．
 
-<!-- cell:advanced2_report -->
+% cell:advanced2_report
 ```python
 delta_x_slow = x_slow - x_star_slow
 delta_y_slow = y_slow - y_star_slow
@@ -1592,7 +1590,7 @@ print(f"基準条件の周期の近似値: {period_linear:.2f} 年")
 print(f"変更後の周期の近似値: {period_slow:.2f} 年")
 ```
 
-<!-- output:advanced2_report -->
+% output:advanced2_report
 ```text
 基準条件の周期の近似値: 8.55 年
 変更後の周期の近似値: 12.09 年
@@ -1600,7 +1598,7 @@ print(f"変更後の周期の近似値: {period_slow:.2f} 年")
 
 本文の偏差の図に変更後の解を重ね，時系列の凡例へ周期の近似値を表示する．
 
-<!-- cell:advanced2_plot -->
+% cell:advanced2_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 3,7

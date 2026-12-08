@@ -29,9 +29,7 @@ downloads:
 - **診断**：RMSEと残差の偏りを併用し，誤差の大きさと系統的なずれを区別できる．
 - **改善**：計算精度の変更とモデル構造の変更を区別し，追加の仮定を根拠とともに提案できる．
 
-<!--
-105分の目安：準備・既習モデル15分，同じ条件での推定と演習1に30分，残差と演習2に20分，数値誤差と演習3に20分，まとめ・課題説明10分，予備10分．発展課題は自主学習用．
--->
+% 105分の目安：準備・既習モデル15分，同じ条件での推定と演習1に30分，残差と演習2に20分，数値誤差と演習3に20分，まとめ・課題説明10分，予備10分．発展課題は自主学習用．
 
 ## 準備
 
@@ -90,7 +88,7 @@ applied_programming_ii/
 
 ライブラリを読み込み，図の保存先を準備する．
 
-<!-- cell:setup -->
+% cell:setup
 ```python
 from pathlib import Path
 import numpy as np
@@ -130,7 +128,7 @@ $$
 
 千人単位の人口を万人へ換算する．
 
-<!-- cell:read -->
+% cell:read
 ```python
 population = pd.read_csv(DATA_DIR / "population_japan.csv")
 years = population["year"].values
@@ -141,7 +139,7 @@ print("期間:", years.min(), "〜", years.max())
 print("観測点数:", len(years))
 ```
 
-<!-- output:read -->
+% output:read
 ```text
 期間: 1920 〜 2020
 観測点数: 101
@@ -149,7 +147,7 @@ print("観測点数:", len(years))
 
 第3・4回の解析解を，係数の配列から計算する関数として用意する．
 
-<!-- cell:models -->
+% cell:models
 ```python
 def predict_exponential(theta, t, N0):
     r = theta[0]
@@ -174,7 +172,7 @@ def predict_logistic(theta, t, N0):
 
 第7回と同じ構造の残差関数を，モデルごとに用意する．
 
-<!-- cell:residuals -->
+% cell:residuals
 ```python
 def residuals_exponential(theta, t_obs, y_obs, N0, train_mask):
     return (predict_exponential(theta, t_obs, N0) - y_obs)[train_mask]
@@ -186,7 +184,7 @@ def residuals_logistic(theta, t_obs, y_obs, N0, train_mask):
 
 推定に使う期間を指定し，二つのモデルを当てはめる．
 
-<!-- cell:fit -->
+% cell:fit
 ```python
 train_end = 1990
 train_mask = years <= train_end
@@ -216,7 +214,7 @@ $$
 
 既習の表形式の表示で，同じ期間の指標を並べる．
 
-<!-- cell:report -->
+% cell:report
 ```python
 def rmse(y_model, y_data):
     return np.sqrt(np.mean((y_model - y_data) ** 2))
@@ -231,7 +229,7 @@ print("訓練期間の終了年:", train_end)
 print(comparison.round(1).to_string(index=False))
 ```
 
-<!-- output:report -->
+% output:report
 ```text
 訓練期間の終了年: 1990
      モデル  訓練期間のRMSE  検証期間のRMSE
@@ -241,7 +239,7 @@ Logistic      141.0     2014.9
 
 上段に人口，下段に残差を描き，検証期間へ背景色を付ける．
 
-<!-- cell:base_plot -->
+% cell:base_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(years, y_obs, marker="o", linestyle="none", color="black", markersize=3, label="観測人口")
@@ -278,7 +276,7 @@ plt.show()
 
 期間を決める値だけを変更し，二つのマスクを連動させる．
 
-<!-- cell:ex1_fit -->
+% cell:ex1_fit
 ```{code-block} python
 :emphasize-lines: 1
 :class: code-focus
@@ -301,7 +299,7 @@ N_log = predict_logistic(theta_log, t_obs, N0)
 
 本文と同じ指標を，新しい期間で求める．
 
-<!-- cell:ex1_report -->
+% cell:ex1_report
 ```python
 def rmse(y_model, y_data):
     return np.sqrt(np.mean((y_model - y_data) ** 2))
@@ -316,7 +314,7 @@ print("訓練期間の終了年:", train_end)
 print(comparison.round(1).to_string(index=False))
 ```
 
-<!-- output:ex1_report -->
+% output:ex1_report
 ```text
 訓練期間の終了年: 1980
      モデル  訓練期間のRMSE  検証期間のRMSE
@@ -328,7 +326,7 @@ Logistic      115.6     2705.6
 
 本文の図を，新しい推定値と検証期間で描き直す．
 
-<!-- cell:ex1_plot -->
+% cell:ex1_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(years, y_obs, marker="o", linestyle="none", color="black", markersize=3, label="観測人口")
@@ -365,7 +363,7 @@ plt.show()
 
 基本条件の推定を再実行する．
 
-<!-- cell:reset -->
+% cell:reset
 ```python
 train_end = 1990
 train_mask = years <= train_end
@@ -392,7 +390,7 @@ N_log = predict_logistic(theta_log, t_obs, N0)
 
 観測値との差を取り，検証期間だけの平均を求める．
 
-<!-- cell:ex2_report -->
+% cell:ex2_report
 ```python
 mean_error_exp = np.mean((N_exp - y_obs)[valid_mask])
 mean_error_log = np.mean((N_log - y_obs)[valid_mask])
@@ -400,7 +398,7 @@ print(f"指数成長の平均残差: {mean_error_exp:.1f} 万人")
 print(f"Logisticの平均残差: {mean_error_log:.1f} 万人")
 ```
 
-<!-- output:ex2_report -->
+% output:ex2_report
 ```text
 指数成長の平均残差: 3266.6 万人
 Logisticの平均残差: 1790.1 万人
@@ -419,7 +417,7 @@ Logisticの平均残差: 1790.1 万人
 
 同じ係数・初期条件で，解析解と数値解を比較する準備をする．
 
-<!-- cell:numeric -->
+% cell:numeric
 ```python
 def logistic_rhs(t, N, r, K):
     return r * N * (1 - N / K)
@@ -440,7 +438,7 @@ N_numeric = sol.y[0]
 
 比較する二つの差を分けて計算する．
 
-<!-- cell:ex3_report -->
+% cell:ex3_report
 ```python
 numerical_difference = np.max(np.abs(N_numeric - N_log))
 data_difference = np.max(np.abs(N_log - y_obs))
@@ -448,7 +446,7 @@ print(f"数値解と解析解の最大差: {numerical_difference:.6f} 万人")
 print(f"解析解と観測値の最大差: {data_difference:.1f} 万人")
 ```
 
-<!-- output:ex3_report -->
+% output:ex3_report
 ```text
 数値解と解析解の最大差: 0.000852 万人
 解析解と観測値の最大差: 3486.5 万人
@@ -479,7 +477,7 @@ print(f"解析解と観測値の最大差: {data_difference:.1f} 万人")
 
 基本条件から，訓練期間の終了年だけを変更する．
 
-<!-- cell:hw1_fit -->
+% cell:hw1_fit
 ```{code-block} python
 :emphasize-lines: 1
 :class: code-focus
@@ -502,7 +500,7 @@ N_log = predict_logistic(theta_log, t_obs, N0)
 
 変更後の期間で，同じ二つの指標を計算する．
 
-<!-- cell:hw1_report -->
+% cell:hw1_report
 ```python
 def rmse(y_model, y_data):
     return np.sqrt(np.mean((y_model - y_data) ** 2))
@@ -517,7 +515,7 @@ print("訓練期間の終了年:", train_end)
 print(comparison.round(1).to_string(index=False))
 ```
 
-<!-- output:hw1_report -->
+% output:hw1_report
 ```text
 訓練期間の終了年: 2000
      モデル  訓練期間のRMSE  検証期間のRMSE
@@ -529,7 +527,7 @@ Logistic      207.3     1342.3
 
 本文の図へ，変更後の推定値を渡す．
 
-<!-- cell:hw1_plot -->
+% cell:hw1_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(years, y_obs, marker="o", linestyle="none", color="black", markersize=3, label="観測人口")
@@ -586,7 +584,7 @@ $$
 
 モデル間で条件をそろえるため，1990年までの推定へ戻す．
 
-<!-- cell:hw2_reset -->
+% cell:hw2_reset
 ```python
 train_end = 1990
 train_mask = years <= train_end
@@ -604,7 +602,7 @@ N_log = predict_logistic(theta_log, t_obs, N0)
 
 本文の指数部分を，時間変化する増加率の積分へ変更する．
 
-<!-- cell:hw2_fit -->
+% cell:hw2_fit
 ```{code-block} python
 :emphasize-lines: 2-3
 :class: code-focus
@@ -627,7 +625,7 @@ print("推定した a, b, K:", theta_time)
 print("停止条件:", result_time.success)
 ```
 
-<!-- output:hw2_fit -->
+% output:hw2_fit
 ```text
 推定した a, b, K: [1.89455378e-02 3.32816405e-04 1.50320033e+04]
 停止条件: True
@@ -637,7 +635,7 @@ print("停止条件:", result_time.success)
 
 同じ観測点で，各モデルのRMSEを求める．
 
-<!-- cell:hw2_report -->
+% cell:hw2_report
 ```python
 comparison_time = pd.DataFrame({
     "モデル": ["指数成長", "Logistic", "増加率が時間で変化"],
@@ -648,7 +646,7 @@ comparison_time = pd.DataFrame({
 print(comparison_time.round(1).to_string(index=False))
 ```
 
-<!-- output:hw2_report -->
+% output:hw2_report
 ```text
       モデル  係数の個数  訓練期間のRMSE  検証期間のRMSE
      指数成長      1      233.1     3648.9
@@ -660,7 +658,7 @@ print(comparison_time.round(1).to_string(index=False))
 
 本文の2段の図に，拡張モデルの計算値と残差を加える．
 
-<!-- cell:hw2_plot -->
+% cell:hw2_plot
 ```python
 fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
 axes[0].plot(years, y_obs, marker="o", linestyle="none", color="black", markersize=3, label="観測人口")
