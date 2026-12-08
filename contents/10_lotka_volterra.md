@@ -13,8 +13,8 @@ downloads:
 2. <span style="color:red">仮定の設定</span>
 3. <span style="color:red">数理モデルの構築</span>
 4. <span style="color:red">数値シミュレーション</span>
-5. データとの比較
-6. パラメタ推定
+5. <span style="color:red">データとの比較</span>
+6. <span style="color:red">パラメタ推定</span>
 7. モデルの検証と改善
 
 - **第8回**：二つの貯留量の変化を連立して計算した．
@@ -29,10 +29,11 @@ downloads:
 - **相平面の解析**：ベクトル場とヌルクラインから，状態が進む方向と増減の切替を説明できる．
 - **平衡点と安定性**：平衡点を求め，近くにとどまることと平衡点へ収束することを区別できる．
 - **可視化**：時系列・軌道・保存量の等高線を対応させ，初期値や係数を変えた結果を比較できる．
+- **データとの対応**：毛皮取引数と個体数の関係を仮定し，既習の最小二乗法でモデルの係数を推定できる．
 
 <!--
-105分の目安：準備・データの確認10分，仮定・立式と演習1に20分，力学系・ベクトル場・ヌルクラインと演習2に30分，軌道・安定性と演習3に20分，係数の比較と演習4に10分，まとめ・課題説明5分，操作・質問の予備10分．線形化の補足と発展課題は時間が余った場合または自主学習で扱う．
-本文は仮想の個体数と係数による数値実験で完結する．毛皮取引数は現象の確認に使い，観測モデルを含む実測データへの推定は追加しない．
+105分の目安：準備・データの確認10分，仮定・立式と演習1に20分，力学系・ベクトル場・ヌルクラインと演習2に30分，軌道・安定性と演習3に20分，係数の比較と演習4に10分，まとめ・課題説明5分，操作・質問の予備10分．解の一意性と線形化の補足，発展課題は時間が余った場合または自主学習で扱う．
+本文の数値実験は仮想の個体数と係数で行う．課題1では第7回の最小二乗法を再利用して，1900〜1920年の毛皮取引数から係数を推定する．
 -->
 
 ## 準備
@@ -75,19 +76,20 @@ applied_programming_ii/
 1. （Notebookに関数を定義）
 2. （Notebookに数値解を計算するコードを記載して実行）
 
-## 演習2：ヌルクライン上の変化
-1. （Notebookに二つの変化率を出力）
-2. 平衡点かどうかとその根拠：
+## 演習2：二つの平衡点の確認
+1. （Notebookに二つの平衡点それぞれの変化率を出力）
+2. （Notebookに二つの平衡点を追加した図を出力）
 
 ## 演習3：平衡点からの出発
 1. （Notebookに比較図を出力）
-2. 平衡点での変化：
 
 ## 演習4：捕食者の減少率の変更
 1. （Notebookに比較図を出力）
 
-## 課題1：初期個体数の変更
-1. （Notebookに比較図を出力）
+## 課題1：毛皮取引数からのパラメタ推定
+1. （Notebookに停止結果と推定した係数を出力）
+2. （Notebookに観測値と推定前後の比較図を出力）
+3. （Notebookに推定前後のRMSEの比較表を出力）
 
 ## 課題2：被食者の資源制約
 1. （Notebookに関数と数値解を計算するコードを記載して実行）
@@ -105,6 +107,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
+from scipy.optimize import least_squares
 
 plt.rcParams["font.family"] = "Hiragino Sans"
 PROJECT_DIR = Path.home() / "applied_programming_ii" / "10"
@@ -128,7 +131,7 @@ print("データの有無:", (DATA_DIR / "lynx_hare_pelts.csv").exists())
 % peltsはpelt（毛皮）の複数形．全体でオオヤマネコとノウサギの毛皮取引数のデータを表す．
 % アンダースコアは単語の区切りであり，Pythonの関数名や特別な命令ではない．
 
-毛皮（pelts）を取引した商社ハドソン湾会社の記録から，カンジキウサギ（snowshoe hare）とカナダオオヤマネコ（Canada lynx）の年ごとの毛皮数を見る．出典はデータを配布するRパッケージの[説明資料](https://tsibbledata.tidyverts.org/reference/pelt.html)で確認できる．授業用CSVは千枚へ換算してある．
+毛皮（pelts）を取引した商社ハドソン湾会社の記録から，カンジキウサギ（snowshoe hare）とカナダオオヤマネコ（Canada lynx）の年ごとの毛皮数を見る．出典はデータを配布するRパッケージの[説明資料](https://tsibbledata.tidyverts.org/reference/pelt.html)で確認できる．授業用CSVは千枚単位に換算してある．
 
 年と二種類の毛皮取引数を`pelts`へ読み込む．
 
@@ -195,17 +198,14 @@ plt.show()
 
 毛皮取引数には生息する個体数に加えて，捕獲にかけた人手や時間，取引条件が影響する．以下では仮想の個体数と係数を与え，繰り返す増減と山の時刻のずれが生じる仕組みを数値実験で調べる．
 
-実測データに係数を合わせる際は個体数から捕獲・取引される毛皮数への換算も設定する．課題2ではこの対応に必要な情報を考える．
+ここでは，<span style="color:red">取引数が個体数に比例するという観測の仮定</span>を置く．
+課題1では実測データからモデルの係数を推定する．課題2ではこの対応を確かめるために必要な情報を考える．
 
 ## 相互作用の仮定と方程式
 
 ### 二つの個体群の増減
 
-同じ地域にいる二種の増減を記述するため，種ごとのまとまりを個体群として扱う．
-
-- **個体群**：同じ地域に生息する同じ種の個体の集まり．
-
-二つの個体群の関係を表すため，食べられる側を被食者，食べる側を捕食者と呼び，それぞれの増減を仮定する．
+二つの{abbr}`個体群 (同じ地域に生息する同じ種の個体の集まり．)`の関係を表すため，食べられる側を被食者，食べる側を捕食者と呼び，それぞれの増減を仮定する．
 
 - **被食者**：他の動物に食べられる側の個体群．ここではカンジキウサギに対応させる．捕食者がいなければ，現在の個体数に比例して増えると仮定する．
 - **捕食者**：被食者を食べる側の個体群．ここではカナダオオヤマネコに対応させる．被食者がいなければ，現在の個体数に比例して減ると仮定する．
@@ -362,16 +362,16 @@ $$
 
 となる．この方程式から初期状態に応じた時間発展を定め，力学系として扱う．
 
-初期時刻 $s$ の状態を $\boldsymbol{z}_0$ とし，時刻 $t$ の状態を $\Phi(t,s,\boldsymbol{z}_0)$ と書く．
+初期時刻を0，初期状態を $\boldsymbol{z}_0$ とし，経過時間 $t\geq0$ での状態を $\boldsymbol{z}(t)=\Phi_t(\boldsymbol{z}_0)$ と書く．今回のように変化率が状態だけで決まるモデルでは，時間発展を開始時刻によらず経過時間で表せる．
 
-- **力学系**：状態空間 $D$ と連続な時間発展則 $\Phi$ の組で，初期状態の保存と，途中の状態からの再開について次の整合性を満たすもの．本講義では常微分方程式の一意な解から $\Phi$ を定める．
+- **力学系**：本節では状態空間 $D$ と時間 $t\geq0$ ごとに定まる写像 $\Phi_t:D\to D$ の族の組で， $\Phi_t(\boldsymbol{z}_0)$ が $(t,\boldsymbol{z}_0)$ について連続であり，次の条件を満たすもの．常微分方程式の一意な解から各 $\Phi_t$ を定める．
 
 $$
-\Phi(s,s,\boldsymbol{z}_0)=\boldsymbol{z}_0,\qquad
-\Phi\bigl(t,r,\Phi(r,s,\boldsymbol{z}_0)\bigr)=\Phi(t,s,\boldsymbol{z}_0).
+\Phi_0(\boldsymbol{z}_0)=\boldsymbol{z}_0,\qquad
+\Phi_{t+s}(\boldsymbol{z}_0)=\Phi_t\bigl(\Phi_s(\boldsymbol{z}_0)\bigr).
 $$
 
-$s\leq r\leq t$ は初期時刻・途中の時刻・到達時刻で，等式は必要な解が存在する範囲で課す．
+$s,t\geq0$ は経過時間である．第2式は，初めに $s$ ，続いて $t$ だけ進めることと，まとめて $t+s$ だけ進めることが一致するという条件である．
 
 次に，変化率が状態だけで決まるか，時刻にも依存するかを区別する．この区別を表すのが，自律系と非自律系である．
 
@@ -405,26 +405,11 @@ $$
 
 - **軌道**：解 $\boldsymbol{z}:I\to D$ に対する集合 $\{\boldsymbol{z}(t)\mid t\in I\}$ ． $I$ はその解の定義区間である．
 
-解の速度ベクトルは $\boldsymbol{F}(x(t),y(t))$ なので，速度が0でない点ではベクトル場の矢印が軌道の接線方向を示す．運動を分類する基準として，速度ベクトルがゼロになる平衡点も調べる．
+````{tip} 例：一点での変化率の計算
 
-- **平衡点**：自律系のベクトル場 $\boldsymbol{F}$ に対して $\boldsymbol{F}(x_e,y_e)=\boldsymbol{0}$ を満たす点 $(x_e,y_e)\in D$ ．すなわち， $F_1(x_e,y_e)=F_2(x_e,y_e)=0$ を満たす点である．
+状態 $(60,20)$ での二つの変化率を，演習1の右辺の関数で計算する．
 
-今回の初期値問題の解は一意なので，平衡点から出発する解は $x(t)=x_e,\ y(t)=y_e$ となる．
-
-第2回のEuler法と同じく，短い時間 $h>0$ に対する変化は
-
-$$
-\begin{aligned}
-x(t+h)&\approx x(t)+h F_1(x(t),y(t)),\\
-y(t+h)&\approx y(t)+h F_2(x(t),y(t))
-\end{aligned}
-$$
-
-で近似できる． $h$ の単位は年である．**矢印はその点からの局所的な変化を表し，解は移動先のベクトル場に従って向きを変える**．
-
-例えば状態 $(60,20)$ での二つの変化率を，演習1の右辺の関数で計算する．
-
-<!-- cell:point_velocity -->
+% cell:point_velocity
 ```python
 state_check = [60.0, 20.0]
 dx_check, dy_check = lotka_volterra_rhs(0.0, state_check, a, b, c, d)
@@ -432,15 +417,23 @@ print(f"被食者の変化率: {dx_check:.1f} [千体/年]")
 print(f"捕食者の変化率: {dy_check:.1f} [千体/年]")
 ```
 
-<!-- output:point_velocity -->
+% output:point_velocity
 ```text
 被食者の変化率: 12.0 [千体/年]
 捕食者の変化率: 6.0 [千体/年]
 ```
 
-両成分が正なので，この点からは右上へ進む． $h=0.05$ 年なら，Euler法による次の状態は $(60.6,20.3)$ となる．
+両成分が正なので，この点からは右上へ進む．
+
+````
 
 ### 平衡点とヌルクライン
+
+解の速度ベクトルは $\boldsymbol{F}(x(t),y(t))$ なので，速度が0でない点ではベクトル場の矢印が軌道の接線方向を示す．運動を分類する基準として，速度ベクトルがゼロになる平衡点も調べる．
+
+- **平衡点**：自律系のベクトル場 $\boldsymbol{F}$ に対して $\boldsymbol{F}(x_e,y_e)=\boldsymbol{0}$ を満たす点 $(x_e,y_e)\in D$ ．すなわち， $F_1(x_e,y_e)=F_2(x_e,y_e)=0$ を満たす点である．
+
+今回の初期値問題の解は一意なので，平衡点から出発する解は $x(t)=x_e,\ y(t)=y_e$ となる．
 
 相平面を増加・減少の領域に分けるため，境界の候補となるヌルクラインを調べる．
 
@@ -475,9 +468,8 @@ $$
 
 基本モデルの仮定 $a,b,c,d>0$ の下で，**非負領域の平衡点は次の二点で全てである**．
 
-$$
-(x,y)=(0,0),\qquad (x_*,y_*)=\left(\frac{c}{d},\frac{a}{b}\right)
-$$
+- **原点**： $(0,0)$ ．
+- **正の平衡点**： $(x_*,y_*)=\left(\dfrac{c}{d},\dfrac{a}{b}\right)$ ．
 
 添字 $*$ は正の平衡点の座標を表し，本文の係数では $(x_*,y_*)=(45,30)$ である．両方の個体数が正の領域 $x>0,y>0$ に限れば，平衡点は $(x_*,y_*)$ の一点である．
 
@@ -494,7 +486,18 @@ $$
 
 ### ベクトル場と軌道の重ね描き
 
-複数の状態で右辺を計算し，矢印を相平面に並べる．矢印の変位は $h\boldsymbol{F}$ とし，すべての点で同じ $h=0.05$ 年を使う．長さにも，その点での変化の速さが反映される．
+複数の状態で右辺を計算し，矢印を相平面に並べる．矢印の変位を定めるため，第2回のEuler法と同じ近似を使う．短い時間 $h>0$ に対して，
+
+$$
+\begin{aligned}
+x(t+h)&\approx x(t)+hF_1(x(t),y(t)),\\
+y(t+h)&\approx y(t)+hF_2(x(t),y(t))
+\end{aligned}
+$$
+
+となる． $h$ の単位は年なので，変化率に $h$ を掛けた変位の単位は千体となり，相平面の座標とそろう．
+
+各点 $(x,y)$ を始点とし，**短時間の変位** $\bigl(hF_1(x,y),hF_2(x,y)\bigr)$ を矢印として描く．すべての点で同じ $h=0.05$ 年を使い，コードでは`h_arrow`として定義する．これにより，矢印の長さにも各点での変化の速さが反映される．
 
 被食者数と捕食者数の格子を作り，各点で二つの変化率を求める．
 
@@ -522,7 +525,6 @@ ax.axhline(a / b, color="tab:orange", linestyle="--", label="被食者のヌル�
 ax.axvline(c / d, color="tab:orange", linestyle=":", label="捕食者のヌルクライン x=c/d")
 ax.plot(x, y, label="本文の軌道")
 ax.plot(x[0], y[0], marker="o", linestyle="none", label="開始点")
-ax.plot(c / d, a / b, marker="x", linestyle="none", markersize=9, label="正の平衡点")
 ax.set_xlim(0, 100)
 ax.set_ylim(0, 80)
 ax.set_aspect("equal", adjustable="box")
@@ -548,47 +550,102 @@ plt.show()
 
 軌道は各点の矢印に接する向きへ進み，正の平衡点の周囲を反時計回りに回る．ヌルクラインを横切るたびに，一方の個体群が増加から減少へ，または減少から増加へ切り替わる．
 
-````{note} 演習2：ヌルクライン上の変化
+````{note} 演習2：二つの平衡点の確認
 
-1. 状態 $(45,50)$ での変化率を求めるため，本文の関数呼び出しを参考に【】を埋め，<span style="color:red">二つの変化率をNotebookに出力せよ</span>．
-
-次のコードで，変化率を返す関数の呼び出しを記入する．
+1. 2つの平衡点での変化率を計算し，Notebookに出力せよ．<span style="color:red">どちらの平衡点でも二つの変化率が0であることを確認せよ</span>．
 
 ```python
-state_check = [45.0, 50.0]
 dx_check, dy_check = 【右辺の関数を呼び出す式】
 print(f"被食者の変化率: {dx_check:.1f} [千体/年]")
 print(f"捕食者の変化率: {dy_check:.1f} [千体/年]")
 ```
 
-2. 設問1の点が平衡点かどうかを，変化率と進む方向に基づいて<span style="color:red">1文で説明せよ</span>．
+2. 直前のベクトル場・ヌルクラインと解の軌道の図に，<span style="color:red">原点と正の平衡点を追加してNotebookに出力せよ</span>．二つの平衡点はマーカーで示し，凡例で区別せよ．
 ````
 
 ````{hidden-answer} 演習2の解答例
 
-**1．変化率の計算**
+**1．変化率の確認**
 
-本文の状態だけを変更して，同じ右辺の関数を呼び出す．
+**原点での計算**
 
-<!-- cell:ex2_velocity -->
+本文の状態を原点に変更し，同じ右辺の関数を呼び出す．
+
+% cell:ex2_origin
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1
 :class: code-focus
 
-state_check = [45.0, 50.0]
+state_check = [0.0, 0.0]
 dx_check, dy_check = lotka_volterra_rhs(0.0, state_check, a, b, c, d)
 print(f"被食者の変化率: {dx_check:.1f} [千体/年]")
 print(f"捕食者の変化率: {dy_check:.1f} [千体/年]")
 ```
 
-<!-- output:ex2_velocity -->
+% output:ex2_origin
 ```text
-被食者の変化率: -18.0 [千体/年]
+被食者の変化率: 0.0 [千体/年]
 捕食者の変化率: 0.0 [千体/年]
 ```
 
-**2．平衡点かどうか**：捕食者数の変化率は0だが，被食者数が減少して左へ進むため，この点は平衡点ではない．
+**正の平衡点での計算**
+
+`state_check`を正の平衡点 $(c/d,a/b)=(45,30)$ に変更し，同じ計算を行う．
+
+% cell:ex2_velocity
+```{code-block} python
+:linenos:
+:emphasize-lines: 1
+:class: code-focus
+
+state_check = [c / d, a / b]
+dx_check, dy_check = lotka_volterra_rhs(0.0, state_check, a, b, c, d)
+print(f"被食者の変化率: {dx_check:.1f} [千体/年]")
+print(f"捕食者の変化率: {dy_check:.1f} [千体/年]")
+```
+
+% output:ex2_velocity
+```text
+被食者の変化率: 0.0 [千体/年]
+捕食者の変化率: 0.0 [千体/年]
+```
+
+どちらの点でも二つの変化率が0となり，平衡点の条件を満たすことを確認できる．
+
+**2．二つの平衡点の描画**
+
+本文の描画コードに二つの平衡点を追加する．原点のマーカー全体が見えるように，座標軸の下限に余白を設ける．
+
+% cell:ex2_plot
+```{code-block} python
+:linenos:
+:emphasize-lines: 8-11
+:class: code-focus
+
+fig, ax = plt.subplots(figsize=(8, 6))
+ax.quiver(X_grid, Y_grid, h_arrow * DX, h_arrow * DY,
+          angles="xy", scale_units="xy", scale=1, color="gray", width=0.003)
+ax.axhline(a / b, color="tab:orange", linestyle="--", label="被食者のヌルクライン y=a/b")
+ax.axvline(c / d, color="tab:orange", linestyle=":", label="捕食者のヌルクライン x=c/d")
+ax.plot(x, y, label="本文の軌道")
+ax.plot(x[0], y[0], marker="o", linestyle="none", label="開始点")
+ax.plot(0.0, 0.0, marker="x", linestyle="none", markersize=9, label="原点")
+ax.plot(c / d, a / b, marker="x", linestyle="none", markersize=9, label="正の平衡点")
+ax.set_xlim(-5, 100)
+ax.set_ylim(-5, 80)
+ax.set_aspect("equal", adjustable="box")
+ax.set_xlabel("被食者 x [千体]")
+ax.set_ylabel("捕食者 y [千体]")
+ax.set_title("ベクトル場・ヌルクラインと解の軌道")
+ax.grid(True, alpha=0.3)
+ax.legend(loc="upper right", fontsize=8)
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "exercise2.png", dpi=150)
+plt.show()
+```
+
+![二つの平衡点を追加したベクトル場・ヌルクラインと解の軌道](figs/10/exercise2.png)
 ````
 
 ### 時系列と軌道の対応
@@ -646,38 +703,9 @@ plt.show()
 
 この増減の切替が繰り返されることで，時系列には振動が，相平面には周回する軌道が現れる．**周期や二種の山の時刻のずれは相互作用の係数と初期個体数から得られた計算結果である**．
 
-### 解の一意性と軌道の性質
-
-第2回の解の一意性は連立系にも拡張できる．この性質を相平面の図に対応させる．今回の右辺は多項式なので局所Lipschitz連続であり，各初期状態からの解は存在する区間で一意に定まる．
-
-- **異なる軌道の交差**：同じ自律系で解が一意なら，異なる軌道が交差したり，一点から枝分かれしたりすることはない．同じ状態に達した解は時刻の原点を合わせれば同じ解になる．
-同じ状態への再訪と，特定の領域にとどまる性質を，次の用語で表す．
-
-- **周期解**：すべての実数 $t$ で定義された定数でない解 $\boldsymbol{z}(t)$ で，ある $T>0$ に対してすべての $t\in\mathbb{R}$ で $\boldsymbol{z}(t+T)=\boldsymbol{z}(t)$ を満たすもの．この $T$ を周期といい，そのうち最小の正の値を基本周期という．以下では基本周期を単に周期と呼ぶ．
-- **周期軌道・閉軌道**：周期解の像 $\{\boldsymbol{z}(t)\mid 0\leq t<T\}$ ．ここで $T$ はその解の周期である．
-
-自律系の解がある時刻の後に同じ状態へ戻ると，一意性によりその後も同じ運動を繰り返す．一方， $x=0$ からの解は $x=0$ のまま， $y=0$ からの解は $y=0$ のまま動く．このように集合から出ない性質も定義する．
-
-- **不変集合**：集合 $A\subset D$ で， $\boldsymbol{z}(0)\in A$ を満たす任意の解 $\boldsymbol{z}:I\to D$ が，その定義区間のすべての $t\in I$ で $\boldsymbol{z}(t)\in A$ を満たすもの．ここで $0\in I$ とする．
-
-初期値が正の解は存在する有限の時刻では正のままになる．例えば被食者については $y(t)$ を一つの解の成分として固定すると，
-
-$$
-x(t)=x(0)\exp\left(\int_0^t(a-by(s))\,ds\right)>0
-$$
-
-となる． $s$ は積分の変数である．捕食者についても同様に，
-
-$$
-y(t)=y(0)\exp\left(\int_0^t(-c+dx(s))\,ds\right)>0.
-$$
-
-**正の初期値からの軌道は個体数が正の領域内で動く**．数値解でも，この性質が保たれているかを確認する．
-
 ````{note} 演習3：平衡点からの出発
 
-1. 正の平衡点を初期値とするリスト`state0_eq`を作成せよ．`solve_ivp`の第3引数を`state0`から`state0_eq`に変更して実行せよ．結果を`x_eq, y_eq`に保存し，本文の描画に重ねた<span style="color:red">時系列と相平面の比較図をNotebookに出力せよ</span>．相平面では平衡点からの解を点で表示せよ．
-2. 二つの変化率に基づき，平衡点から出発したときの<span style="color:red">個体数の変化を1文で説明せよ</span>．
+1. 直前の時系列と相平面の図に，正の平衡点を初期値とする解の<span style="color:red">時系列と軌道を追加してNotebookに出力せよ</span>．係数と計算区間は本文と同じとし，初期値を`state0_eq`，二種の数値解を`x_eq, y_eq`に保存せよ．相平面では平衡点からの解を点で表示し，凡例で本文の解と区別せよ．
 
 ````
 
@@ -685,7 +713,7 @@ $$
 
 本文の初期条件だけを平衡点の式に置き換える．
 
-<!-- cell:ex3_calc -->
+% cell:ex3_calc
 ```{code-block} python
 :linenos:
 :emphasize-lines: 1
@@ -701,7 +729,7 @@ x_eq, y_eq = sol_eq.y
 
 本文の図に平衡点からの解を重ねる．
 
-<!-- cell:ex3_plot -->
+% cell:ex3_plot
 ```{code-block} python
 :linenos:
 :emphasize-lines: 4,5,9
@@ -715,15 +743,19 @@ axes[0].plot(t_eval, y_eq, color="tab:orange", linestyle="--", label="捕食者�
 axes[0].set_xlabel("経過時間 [年]")
 axes[0].set_ylabel("個体数 [千体]")
 axes[1].plot(x, y, label="基準条件")
-axes[1].plot(x_eq[0], y_eq[0], marker="o", linestyle="none", label="平衡点からの解")
+axes[1].plot(x_eq[0], y_eq[0], marker="o", linestyle="none", markersize=9, label="平衡点からの解")
 axes[1].plot(x[0], y[0], marker="o", linestyle="none", label="開始点")
 axes[1].plot(c / d, a / b, marker="x", linestyle="none", label="正の平衡点")
+axes[1].axvline(c / d, color="gray", linestyle=":", linewidth=0.8)
+axes[1].axhline(a / b, color="gray", linestyle=":", linewidth=0.8)
+axes[1].annotate("", xy=(x[20], y[20]), xytext=(x[10], y[10]),
+                 arrowprops={"arrowstyle": "->", "mutation_scale": 14})
 axes[1].set_xlabel("被食者 x [千体]")
 axes[1].set_ylabel("捕食者 y [千体]")
 for ax in axes:
     ax.grid(True)
     ax.legend(loc="upper right")
-fig.suptitle("初期条件による解の違い")
+fig.suptitle("時系列と相平面")
 fig.tight_layout()
 fig.savefig(FIGURE_DIR / "exercise3.png", dpi=150)
 plt.show()
@@ -731,7 +763,7 @@ plt.show()
 
 ![平衡点と変動する解の比較](figs/10/exercise3.png)
 
-**2．変化**：両方の変化率が0なので，被食者45[千体]，捕食者30[千体]のまま一定となる．
+平衡点からの解では被食者45[千体]，捕食者30[千体]のまま一定となるため，時系列は水平な直線，相平面の軌道は一点となる．
 
 ````
 
@@ -815,7 +847,7 @@ plt.show()
 
 平衡点の周囲で周回が続く配置を，中心という平衡点の分類で表す．
 
-- **中心**：他の平衡点を含まないある近傍が存在し，そこから平衡点自身を除いた集合が，その平衡点を囲む周期軌道の合併になる平衡点．
+- **中心**：他の平衡点を含まないある近傍が存在し，そこから平衡点自身を除いた集合が，その平衡点を囲む[周期軌道](#lv-trajectory-properties)の合併になる平衡点．
 
 今回の正の平衡点は中心であり，**安定だが漸近安定ではない**．[発展課題1](#lv-first-integral)では保存量を使い，この分類と安定性の根拠を調べる．
 
@@ -894,67 +926,240 @@ plt.show()
 
 ## 課題
 
-````{warning} 課題1：初期個体数の変更
+### 課題1の準備：毛皮取引数へのモデルの対応
 
-1. 本文の係数と計算期間を固定し，初期個体数を被食者20[千体]・捕食者40[千体]に変更せよ．初期値を`state0_initial`，計算結果を`x_initial, y_initial`に保存し，本文の描画に変更後の解を追加した<span style="color:red">時系列と相平面の比較図をNotebookに出力せよ</span>．
+冒頭で描いたデータから係数を推定し，相互作用のモデルが二種の増減をどの程度表せるかを調べる．ここでは1900〜1920年の21年分を使う．複数回の増減を含む期間に，一定の係数を持つ基本モデルを当てはめる．
 
+#### 観測量と状態変数の対応
+
+年ごとの毛皮取引数を各年の代表値とみなし，連続時間の量で近似する．さらに，対象期間中は各種の取引数が個体数に一定の係数で比例すると仮定する．
+
+$$
+H(t)=q_x x(t),\qquad L(t)=q_y y(t).
+$$
+
+- $H(t),L(t)$ ：カンジキウサギ・カナダオオヤマネコの毛皮取引数の連続時間近似（千枚）．
+- $q_x,q_y>0$ ：個体数から取引数への一定の換算係数（千枚/千体）．捕獲や取引の条件もこの係数に含める．
+
+これを基本モデルへ代入すると，取引数についても同じ形の方程式が得られる．
+
+$$
+\begin{aligned}
+\dfrac{dH}{dt}&=aH-\beta HL,\\
+\dfrac{dL}{dt}&=-cL+\delta HL,\\
+\beta&=b/q_y,\qquad \delta=d/q_x.
+\end{aligned}
+$$
+
+- $a,c$ ：本文の自然増加率・自然減少率（1/年）．
+- $\beta,\delta$ ：取引数の尺度で表した相互作用の係数（1/千枚/年）．
+
+**推定対象**は $a,\beta,c,\delta$ の4係数である．取引数のデータだけから $\beta,\delta$ を求めても，個体数の尺度での $b,d$ に換算するには $q_x,q_y$ の情報が必要となる．
+
+対象年を取り出し，1900年からの経過年数と二種の観測値を用意する．初期状態は最初の年の取引数で固定する．
+
+% cell:pelts_prepare
+```python
+pelts_fit = pelts[(pelts["year"] >= 1900) & (pelts["year"] <= 1920)].copy()
+year_obs = pelts_fit["year"].to_numpy(dtype=float)
+t_obs = year_obs - year_obs[0]
+hare_obs = pelts_fit["hare_pelts_thousand"].to_numpy(dtype=float)
+lynx_obs = pelts_fit["lynx_pelts_thousand"].to_numpy(dtype=float)
+state0_pelts = [hare_obs[0], lynx_obs[0]]
+print("対象年:", int(year_obs[0]), "〜", int(year_obs[-1]), "観測数:", len(t_obs))
+print(f"初期状態 [千枚]: カンジキウサギ {hare_obs[0]:.2f}，カナダオオヤマネコ {lynx_obs[0]:.2f}")
+```
+
+% output:pelts_prepare
+```text
+対象年: 1900 〜 1920 観測数: 21
+初期状態 [千枚]: カンジキウサギ 12.82，カナダオオヤマネコ 7.13
+```
+
+#### 数値解と残差の関数
+
+取引数の式も本文と同じ形なので，`lotka_volterra_rhs`を再利用する．推定する係数を $\theta=(a,\beta,c,\delta)$ とまとめ，第7回と同じく，係数の配列を受け取って数値解を求める関数を用意する．
+
+係数を $a,\beta,c,\delta$ の順に渡し，指定した時刻での二種の取引数を返す．
+
+% cell:pelts_simulate
+```python
+def simulate_pelts(theta, t_obs, state0_pelts):
+    a_pelts, beta_pelts, c_pelts, delta_pelts = theta
+    sol = solve_ivp(
+        lotka_volterra_rhs, (t_obs[0], t_obs[-1]), state0_pelts,
+        t_eval=t_obs, args=(a_pelts, beta_pelts, c_pelts, delta_pelts),
+        rtol=1e-6, atol=1e-8,
+    )
+    return sol.y
+```
+
+- **コードの補足**：本文の関数の引数`b, d`に，取引数の式の係数`beta_pelts, delta_pelts`を渡す．戻り値の1行目がカンジキウサギ，2行目がカナダオオヤマネコに対応する．
+
+次に，二種の残差を一つの配列にまとめ，第7回の`least_squares`へ渡せる形にする．観測点数を $n$ ， $i$ 番目の時刻と観測値を $t_i,H_i,L_i$ とする．係数 $\theta$ と固定した初期状態から求める計算値を $H(t_i;\theta),L(t_i;\theta)$ と書き，残差を次で定める．
+
+$$
+e_i^H(\theta)=H(t_i;\theta)-H_i,\qquad
+e_i^L(\theta)=L(t_i;\theta)-L_i.
+$$
+
+最小化するのは，両種の残差二乗和である．
+
+$$
+J(\theta)=\sum_{i=1}^{n}\left[\bigl(e_i^H(\theta)\bigr)^2+\bigl(e_i^L(\theta)\bigr)^2\right].
+$$
+
+両種とも千枚で表しているため，ここでは同じ重みで評価する．初期状態を固定し，係数だけを更新する．
+
+二種の計算値から残差を求め，順につないで返す．
+
+% cell:pelts_residuals
+```python
+def residuals_pelts(theta, t_obs, hare_obs, lynx_obs, state0_pelts):
+    hare_model, lynx_model = simulate_pelts(theta, t_obs, state0_pelts)
+    return np.concatenate((hare_model - hare_obs, lynx_model - lynx_obs))
+```
+
+- **コードの補足**：`np.concatenate((配列1, 配列2))`は二つの配列を順につなぐ．ここでは21個ずつの残差から，42成分の配列を作る．二乗和への集約は`least_squares`が行う．
+
+探索する範囲を，係数と同じ順序のリストで設定する．
+
+% cell:pelts_bounds
+```python
+lower_bounds_pelts = [0.1, 0.001, 0.1, 0.001]
+upper_bounds_pelts = [2.0, 0.2, 2.0, 0.2]
+```
+
+第1・第3成分の単位は1/年，第2・第4成分の単位は1/千枚/年である．第7回と同じく，この二つのリストを`bounds=(lower_bounds_pelts, upper_bounds_pelts)`として指定する．探索範囲は正の係数に限定する．
+
+````{warning} 課題1：毛皮取引数からのパラメタ推定
+
+1. 探索開始値を`theta_initial = [0.6, 0.02, 0.9, 0.02]`とし，準備節の`residuals_pelts`と`bounds`を使って4係数を推定せよ．結果を`result_pelts`，推定した配列を`theta_hat`に保存し，<span style="color:red">停止結果と推定した4係数を単位とともに出力せよ</span>．
+2. `simulate_pelts`で探索開始値と推定値による解をそれぞれ求め，<span style="color:red">観測値と推定前後の曲線の比較図をNotebookに出力せよ</span>．二種を別の図に描き，年と毛皮取引数の単位を示せ．
+3. 観測した年での計算値を用い，<span style="color:red">二種それぞれの推定前後のRMSEを比較表で出力せよ</span>．
+
+第7回の`least_squares`の呼び出しを参考に，次の【】を埋める．
+
+```python
+theta_initial = [0.6, 0.02, 0.9, 0.02]
+result_pelts = 【残差関数・探索開始値・データ・探索範囲を指定する呼び出し】
+theta_hat = result_pelts.x
+```
 ````
 
 ````{hidden-answer} 課題1の解答例
 
-本文の計算で，初期値のリストを変更する．
+**1．係数の推定**
 
-<!-- cell:hw1_calc -->
-```{code-block} python
-:linenos:
-:emphasize-lines: 1
-:class: code-focus
+第7回と同じ引数構成で，残差関数とデータを渡す．この例では4係数が更新される．
 
-state0_initial = [20.0, 40.0]
-sol_initial = solve_ivp(
-    lotka_volterra_rhs, (0.0, 30.0), state0_initial,
-    t_eval=t_eval, args=(a, b, c, d), rtol=1e-8, atol=1e-9,
+% cell:hw1_estimate
+```python
+theta_initial = [0.6, 0.02, 0.9, 0.02]
+result_pelts = least_squares(
+    residuals_pelts, theta_initial,
+    args=(t_obs, hare_obs, lynx_obs, state0_pelts),
+    bounds=(lower_bounds_pelts, upper_bounds_pelts),
 )
-x_initial, y_initial = sol_initial.y
+theta_hat = result_pelts.x
 ```
 
-本文の時系列と相平面に，変更後の解を追加する．初期値を変更しても，係数から求まる平衡点は共通である．
+停止結果と，係数の意味・単位を対応させて出力する．
 
-<!-- cell:hw1_plot -->
-```{code-block} python
-:linenos:
-:emphasize-lines: 4,5,9
-:class: code-focus
+% cell:hw1_report
+```python
+parameter_table = pd.DataFrame({
+    "係数": ["a", "β", "c", "δ"],
+    "推定値": theta_hat,
+    "単位": ["1/年", "1/千枚/年", "1/年", "1/千枚/年"],
+})
+print("停止条件を満たしたか:", result_pelts.success)
+print(parameter_table.round(5).to_string(index=False))
+```
 
+% output:hw1_report
+```text
+停止条件を満たしたか: True
+係数     推定値     単位
+ a 0.64908    1/年
+ β 0.03090 1/千枚/年
+ c 1.01735    1/年
+ δ 0.03468 1/千枚/年
+```
+
+**解説**：`least_squares`は`residuals_pelts`が返す42成分の残差を使い，その二乗和が小さくなるように係数を更新する．停止条件の達成と，実測値への当てはまりは，数値と図の両方で確認する．
+
+**2．観測値と推定前後の曲線**
+
+観測年の間にも曲線を描くため，0〜20年を401時点に分けて，推定前後の解を計算する．
+
+% cell:hw1_curve
+```python
+t_curve_pelts = np.linspace(t_obs[0], t_obs[-1], 401)
+year_curve_pelts = year_obs[0] + t_curve_pelts
+hare_before_curve, lynx_before_curve = simulate_pelts(theta_initial, t_curve_pelts, state0_pelts)
+hare_fit_curve, lynx_fit_curve = simulate_pelts(theta_hat, t_curve_pelts, state0_pelts)
+```
+
+本文の二種の時系列を別々の図にし，観測値と推定前後の曲線を重ねる．
+
+% cell:hw1_plot
+```python
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-axes[0].plot(t_eval, x, label="被食者")
-axes[0].plot(t_eval, y, label="捕食者")
-axes[0].plot(t_eval, x_initial, color="tab:blue", linestyle="--", label="被食者・変更後")
-axes[0].plot(t_eval, y_initial, color="tab:orange", linestyle="--", label="捕食者・変更後")
-axes[0].set_xlabel("経過時間 [年]")
-axes[0].set_ylabel("個体数 [千体]")
-axes[1].plot(x, y, label="基準条件")
-axes[1].plot(x_initial, y_initial, linestyle="--", label="変更後")
-axes[1].plot(x[0], y[0], marker="o", linestyle="none", label="開始点")
-axes[1].plot(c / d, a / b, marker="x", linestyle="none", label="正の平衡点")
-axes[1].set_xlabel("被食者 x [千体]")
-axes[1].set_ylabel("捕食者 y [千体]")
+axes[0].scatter(year_obs, hare_obs, label="観測値")
+axes[0].plot(year_curve_pelts, hare_before_curve, linestyle="--", label="探索開始値")
+axes[0].plot(year_curve_pelts, hare_fit_curve, label="推定後")
+axes[0].set_title("カンジキウサギ")
+axes[1].scatter(year_obs, lynx_obs, label="観測値")
+axes[1].plot(year_curve_pelts, lynx_before_curve, linestyle="--", label="探索開始値")
+axes[1].plot(year_curve_pelts, lynx_fit_curve, label="推定後")
+axes[1].set_title("カナダオオヤマネコ")
 for ax in axes:
+    ax.set_xlabel("年")
+    ax.set_ylabel("毛皮取引数 [千枚]")
     ax.grid(True)
-    ax.legend(loc="upper right")
-fig.suptitle("初期個体数の変更")
+    ax.legend()
+fig.suptitle("毛皮取引数とパラメタ推定前後のモデル")
 fig.tight_layout()
 fig.savefig(FIGURE_DIR / "homework1.png", dpi=150)
 plt.show()
 ```
 
-![初期個体数を変更した解](figs/10/homework1.png)
+![毛皮取引数とパラメタ推定前後の比較](figs/10/homework1.png)
 
-初期状態 $(20,40)$ では被食者数が45未満，捕食者数が30より大きいため，両方の個体数が減少する．初期値によって，変動の幅と山の現れる時刻が変わる．
+**3．RMSEの比較**
 
+曲線用の細かい時刻とは別に，観測した年での計算値を取り出し，同じ観測値との差を評価する．
+
+% cell:hw1_rmse
+```python
+hare_before, lynx_before = simulate_pelts(theta_initial, t_obs, state0_pelts)
+hare_fit, lynx_fit = simulate_pelts(theta_hat, t_obs, state0_pelts)
+rmse_hare_before = np.sqrt(np.mean((hare_before - hare_obs) ** 2))
+rmse_hare_fit = np.sqrt(np.mean((hare_fit - hare_obs) ** 2))
+rmse_lynx_before = np.sqrt(np.mean((lynx_before - lynx_obs) ** 2))
+rmse_lynx_fit = np.sqrt(np.mean((lynx_fit - lynx_obs) ** 2))
+rmse_table = pd.DataFrame({
+    "条件": ["探索開始値", "推定後"],
+    "カンジキウサギのRMSE [千枚]": [rmse_hare_before, rmse_hare_fit],
+    "カナダオオヤマネコのRMSE [千枚]": [rmse_lynx_before, rmse_lynx_fit],
+})
+print(rmse_table.round(2).to_string(index=False))
+```
+
+% output:hw1_rmse
+```text
+   条件  カンジキウサギのRMSE [千枚]  カナダオオヤマネコのRMSE [千枚]
+探索開始値              44.82                39.78
+  推定後              16.68                13.29
+```
+
+二種ともRMSEは低下するが，観測された各年の増減や山の高さにはずれが残る．一定係数と一定の換算係数で波形を説明する仮定を，残差のある時期に対応させて検討できる．ここで評価したのは推定に使った期間への当てはまりであり，未使用の年への予測精度は，係数を固定して別に評価する必要がある．
 ````
 
 ### 課題2の準備：資源制約の追加
+
+課題2では本文の仮想の個体数・係数を使い，資源制約を加えた場合の変化を調べる．
 
 被食者の餌や生息場所による制約を，第4回のLogistic項で表す．被食者の自然増加項 $ax$ を $ax(1-x/K)$ に変更すると，
 
@@ -1066,6 +1271,35 @@ plt.show()
 - 提出場所：WebClass「第10回課題」．
 - 提出物：`README.md`とNotebookファイル`lotka_volterra.ipynb`．
 - 提出期限：2026年12月12日(土)23:59．
+
+(lv-trajectory-properties)=
+## 補足：解の一意性と軌道の性質
+
+第2回の解の一意性は連立系にも拡張できる．この性質を相平面の図に対応させる．今回の右辺は多項式なので局所Lipschitz連続であり，各初期状態からの解は存在する区間で一意に定まる．
+
+- **異なる軌道の交差**：同じ自律系で解が一意なら，異なる軌道が交差したり，一点から枝分かれしたりすることはない．同じ状態に達した解は時刻の原点を合わせれば同じ解になる．
+同じ状態への再訪と，特定の領域にとどまる性質を，次の用語で表す．
+
+- **周期解**：すべての実数 $t$ で定義された定数でない解 $\boldsymbol{z}(t)$ で，ある $T>0$ に対してすべての $t\in\mathbb{R}$ で $\boldsymbol{z}(t+T)=\boldsymbol{z}(t)$ を満たすもの．この $T$ を周期といい，そのうち最小の正の値を基本周期という．以下では基本周期を単に周期と呼ぶ．
+- **周期軌道・閉軌道**：周期解の像 $\{\boldsymbol{z}(t)\mid 0\leq t<T\}$ ．ここで $T$ はその解の周期である．
+
+自律系の解がある時刻の後に同じ状態へ戻ると，一意性によりその後も同じ運動を繰り返す．一方， $x=0$ からの解は $x=0$ のまま， $y=0$ からの解は $y=0$ のまま動く．このように集合から出ない性質も定義する．
+
+- **不変集合**：集合 $A\subset D$ で， $\boldsymbol{z}(0)\in A$ を満たす任意の解 $\boldsymbol{z}:I\to D$ が，その定義区間のすべての $t\in I$ で $\boldsymbol{z}(t)\in A$ を満たすもの．ここで $0\in I$ とする．
+
+初期値が正の解は存在する有限の時刻では正のままになる．例えば被食者については $y(t)$ を一つの解の成分として固定すると，
+
+$$
+x(t)=x(0)\exp\left(\int_0^t(a-by(s))\,ds\right)>0
+$$
+
+となる． $s$ は積分の変数である．捕食者についても同様に，
+
+$$
+y(t)=y(0)\exp\left(\int_0^t(-c+dx(s))\,ds\right)>0.
+$$
+
+**正の初期値からの軌道は個体数が正の領域内で動く**．数値解でも，この性質が保たれているかを確認する．
 
 ## 補足：平衡点近傍の線形化
 
