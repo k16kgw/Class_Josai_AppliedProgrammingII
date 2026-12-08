@@ -27,7 +27,7 @@ project:
     - file: contents/7_parameter_estimation.md
     - file: contents/8_tank_model.md
     - file: contents/9_periodic_forcing.md
-    # - file: contents/10_lotka_volterra.md
+    - file: contents/10_lotka_volterra.md
     # - file: contents/11_sir_model.md
     # - file: contents/12_validation.md
     - file: contents/13_project.md
