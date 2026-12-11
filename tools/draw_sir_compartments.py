@@ -15,7 +15,7 @@ ax.axis("off")
 
 for x, label, color in [
     (0.04, "感受性者\n$S(t)$", "C0"),
-    (0.40, "感染性者\n$I(t)$", "C1"),
+    (0.40, "感染性を持つ\n人数 $I(t)$", "C1"),
     (0.76, "除去者\n$R(t)$", "C0"),
 ]:
     ax.add_patch(FancyBboxPatch(
@@ -25,7 +25,7 @@ for x, label, color in [
     ax.text(x + 0.095, 0.48, label, ha="center", va="center", fontsize=19)
 
 for left, right, formula in [
-    (0.25, 0.38, r"$\beta SI/N$"),
+    (0.25, 0.38, r"$\dfrac{\beta SI}{N}$"),
     (0.61, 0.74, r"$\gamma I$"),
 ]:
     ax.annotate("", xy=(right, 0.48), xytext=(left, 0.48),
