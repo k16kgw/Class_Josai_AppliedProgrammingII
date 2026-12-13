@@ -24,7 +24,7 @@ downloads:
 
 今回は**同じ集団の中で感染の状態が変わる過程**を，区画間の人数の移動として表す．第10回の相平面を使い，感染性を持つ人数が増加から減少へ切り替わる条件と，報告データに対応する量を調べる．
 
-- **立式**：SIRの三つの区画を説明し，移行する人数の流れから連立系を作れる．
+- **立式**：三つの区画 $S,I,R$ を説明し，移行する人数の流れから連立系を作れる．
 - **増減の条件**：基本再生産数と初期の感受性者数から，感染性を持つ人数 $I(t)$ が増える条件を説明できる．
 - **相平面の解析**：感受性者数と感染性を持つ人数の軌道から，感染性を持つ人数 $I(t)$ のピークの条件と流行の進行方向を説明できる．
 - **観測との対応**：状態変数から日別新規感染者数を計算し，報告データとの対応を説明できる．
@@ -81,13 +81,13 @@ applied_programming_ii/
 1. （Notebookに比較図を出力）
 2. 観測データと比較する量：
 
-## 課題1：平均感染性期間の変更
-1. （Notebookに基本再生産数を出力）
-2. （Notebookに比較図を出力）
+## 課題1：パラメタと初期値によるダイナミクスの変化
+1. （Notebookに3条件の比較図を出力）
+2. 計算開始時の増減と実効再生産数による説明：
 
-## 課題2：初めから免疫を持つ人の導入
-1. （Notebookに比較図を出力）
-2. 計算開始時の増減とその理由：
+## 課題2：SEIRモデルへの拡張
+1. （Notebookに関数を定義して数値計算）
+2. （NotebookにSIRモデルとSEIRモデルの比較図を出力）
 ```
 
 5. 最初のコードセルにライブラリと保存先の設定をまとめて入力し，実行せよ．
@@ -188,7 +188,7 @@ plt.show()
 感染に関する役割を，次の三つの区画で表す．これらの英語名の頭文字からSIRモデルと呼ぶ．
 
 - **感受性者**（susceptible）：感染しておらず，接触によって感染し得る人．<span style="color:red">人数を</span> $\color{red}S(t)$ <span style="color:red">とする．</span>
-- **感染性者**（infectious：他者に感染させ得る人）：<span style="color:red">人数を</span> $\color{red}I(t)$ <span style="color:red">とする．</span>
+- **感染性者**（infectious）：他者に感染させ得る人．<span style="color:red">人数を</span> $\color{red}I(t)$ <span style="color:red">とする．</span>
 - **除去者**（removed）：総人口には含まれたまま，回復による免疫や隔離などによりモデル上の感染伝播に関与しなくなった人．<span style="color:red">人数を</span> $\color{red}R(t)$ <span style="color:red">とする．</span> 計算開始時から免疫を持ち，対象期間中に再感染しない人も $R(0)$ に含める．
 
 ここでは感染すると直ちに感染性を持ち，区画 $I$ の人はやがて区画 $R$ へ移ると仮定する．隔離された人も，残りの期間に感染伝播へ戻らないという仮定の下で $R$ に含める．この移動を人数の収支として式にする．
@@ -215,11 +215,21 @@ $$
 - $\beta>0$ ：感染伝播率（1/日）．全員が感受性を持つと仮定した場合に，感染性者1人が単位時間当たりに生じさせる新規感染の期待数．
 - $\gamma>0$ ：除去率（1/日）．各人が区画 $I$ から区画 $R$ へ移る連続時間での移行率． $\gamma I$ は集団全体で単位時間当たりに移行する人数（人/日）を表す．
 - $\beta I/N$ ：感受性者1人当たりの感染率（1/日）．
-- $\beta SI/N$ ：集団全体の新規感染発生率（人/日）．
+- $\beta SI/N$ ：集団全体で単位時間当たりに新たに感染する人数（人/日）．
 
 感染伝播率は接触の頻度と接触時の感染のしやすさをまとめた係数であり，接触1回当たりの感染確率とは区別する．
 
-![SIRモデルの区画間移動と人数の収支](figs/11/compartments.png)
+**SIRモデルの区画間移動と人数の収支**
+
+```{mermaid}
+flowchart LR
+    S["<div><div>感受性者</div><div>$$S(t)$$</div></div>"] -->|"$$\dfrac{\beta SI}{N}$$"| I["<div><div>感染性を持つ人数</div><div>$$I(t)$$</div></div>"]
+    I -->|"$$\gamma I$$"| R["<div><div>除去者</div><div>$$R(t)$$</div></div>"]
+    classDef susceptibleRemoved fill:#eaf2fb,stroke:#32689a,color:#172b3a;
+    classDef infectious fill:#fff0de,stroke:#b66a20,color:#4a2b10;
+    class S,R susceptibleRemoved;
+    class I infectious;
+```
 
 矢印上の式は，単位時間あたりに移動する人数（人/日）を表す．各流れは，移動元の微分方程式では負，移動先では正の項になる．
 
@@ -234,20 +244,18 @@ $$
 
 ### 右辺の実装
 
-人数の流れを二つの変数に分けてから，各区画の変化率を組み立てる．第10回の右辺と同じく，初期値と戻り値の順序をそろえる．
+三つの区画の変化率を，方程式から組み立てる．第10回の右辺と同じく，初期値と戻り値の順序をそろえる．
 
 ````{note} 演習1：区画間移動の実装
 
 1. 方程式の符号と区画の順序に従って【】を埋め，<span style="color:red">右辺の関数をNotebookに定義せよ</span>．
 
-新規感染と除去の流れを先に計算し，三つの変化率を返す．
+$S,I,R$ の順に三つの変化率を返す処理を記入する．
 
 ```python
 def sir_rhs(t, state, beta, gamma, N):
     S, I, R = state
-    infection = beta * S * I / N
-    removal = gamma * I
-    return 【S・I・Rの変化率を順に並べたリスト】
+    【S・I・Rの変化率を計算して返す処理】
 ```
 ````
 
@@ -264,7 +272,7 @@ def sir_rhs(t, state, beta, gamma, N):
     return [-infection, infection - removal, removal]
 ```
 
-**解説**：`infection`はSからIへの移動なので，第1成分で引き，第2成分に足す．`removal`はIからRへの移動なので，第2成分で引き，第3成分に足す．
+**解説**：`infection`は $S$ から $I$ への移動なので，第1成分で引き，第2成分に足す．`removal`は $I$ から $R$ への移動なので，第2成分で引き，第3成分に足す．
 ````
 
 ## 数値計算と増減の条件
@@ -277,7 +285,7 @@ $$
 \dfrac{d}{dt}(S+I+R)=0
 $$
 
-となる．したがって，初期値の和を $N$ にすれば，解に沿って $S(t)+I(t)+R(t)=N$ が成立する．これは第10回の保存量の一例である．
+となる．したがって，初期値の和を $N$ にすれば，解に沿って $S(t)+I(t)+R(t)=N$ が成立する．第6回の[保存則に基づく収支の考え方](6_reservoir_balance.md)と同じく，各区画の流入と流出を対応させて導かれる．
 
 また， $S=0$ のとき $\dfrac{dS}{dt}=0$ ， $I=0$ のとき $\dfrac{dI}{dt}=0$ ， $R=0$ のとき $\dfrac{dR}{dt}=\gamma I\geq0$ である．非負の初期値からの解は非負の領域にとどまり，和が $N$ なので各人数は $N$ 以下に保たれる．
 
@@ -289,8 +297,8 @@ $$
 ```python
 N = 100000.0
 beta, gamma = 0.3, 0.1
-I0, R_initial = 100.0, 0.0
-S_initial = N - I0 - R_initial
+I_initial, R_initial = 100.0, 0.0
+S_initial = N - I_initial - R_initial
 t_eval = np.arange(161, dtype=float)
 ```
 
@@ -298,16 +306,16 @@ t_eval = np.arange(161, dtype=float)
 
 ### 数値解の計算
 
-条件を変えるたびに同じ手順で計算できるよう，`solve_ivp`による計算を関数にまとめる．引数の`I0`と`R_initial`から初期の感受性者数も計算する．初期値はすべて非負で，和が`N`になるようにする．
+条件を変えるたびに同じ手順で計算できるよう，`solve_ivp`による計算を関数にまとめる．引数の`I_initial`と`R_initial`から初期の感受性者数も計算する．初期値はすべて非負で，和が`N`になるようにする．
 
-初期状態をS・I・Rの順に並べ，数値解の三つの配列を返す．
+初期状態を $S,I,R$ の順に並べ，数値解の三つの配列を返す．
 
 % cell:simulate_function
 ```python
-def simulate_sir(beta, gamma, N, I0, R_initial, t_eval):
-    S_initial = N - I0 - R_initial
+def simulate_sir(beta, gamma, N, I_initial, R_initial, t_eval):
+    S_initial = N - I_initial - R_initial
     sol = solve_ivp(
-        sir_rhs, (t_eval[0], t_eval[-1]), [S_initial, I0, R_initial],
+        sir_rhs, (t_eval[0], t_eval[-1]), [S_initial, I_initial, R_initial],
         t_eval=t_eval, args=(beta, gamma, N), rtol=1e-8, atol=1e-7,
     )
     return sol.y
@@ -319,7 +327,7 @@ def simulate_sir(beta, gamma, N, I0, R_initial, t_eval):
 
 % cell:base
 ```python
-S, I, R = simulate_sir(beta, gamma, N, I0, R_initial, t_eval)
+S, I, R = simulate_sir(beta, gamma, N, I_initial, R_initial, t_eval)
 ```
 
 最小人数と，保存される総人数のずれを確認する．
@@ -341,9 +349,9 @@ print(f"総人数の最大のずれ: {np.max(np.abs(S + I + R - N)):.2e} [人]")
 % cell:base_plot
 ```python
 fig, ax = plt.subplots(figsize=(8, 4))
-ax.plot(t_eval, S, label="感受性者 S")
+ax.plot(t_eval, S, label="感受性者 $S(t)$")
 ax.plot(t_eval, I, label="感染性を持つ人数 $I(t)$")
-ax.plot(t_eval, R, label="除去者 R")
+ax.plot(t_eval, R, label="除去者 $R(t)$")
 ax.set_title("SIRモデルの三つの区画")
 ax.set_xlabel("経過時間 [日]")
 ax.set_ylabel("人数 [人]")
@@ -427,7 +435,7 @@ print(f"計算開始時の実効再生産数: {reproduction_initial:.3f}")
 :class: code-focus
 
 beta_low = 1.5 * gamma
-S_low, I_low, R_low = simulate_sir(beta_low, gamma, N, I0, R_initial, t_eval)
+S_low, I_low, R_low = simulate_sir(beta_low, gamma, N, I_initial, R_initial, t_eval)
 ```
 
 感染性を持つ人数を重ねて比較する．
@@ -516,38 +524,38 @@ print(f"その時刻の感受性者数: {S[peak_index]:.1f} [人]")
 その時刻の感受性者数: 34419.2 [人]
 ```
 
-左に感染性を持つ人数の時系列，右にS・I相平面の軌道を描き，出力時刻での最大値を丸印で示す．
+左に感染性を持つ人数の時系列，右に $(S,I)$ 相平面の軌道を描き，出力時刻での最大値を丸印で示す．
 
 % cell:phase_plot
 ```python
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].plot(t_eval, I, label="基本条件")
-axes[0].plot(t_eval[peak_index], I[peak_index], "o", label="出力時刻でのI(t)の最大値")
+axes[0].plot(t_eval[peak_index], I[peak_index], "o", label="出力時刻での $I(t)$ の最大値")
 axes[0].set_xlabel("経過時間 [日]")
 axes[0].set_ylabel("感染性を持つ人数 $I(t)$ [人]")
 axes[1].plot(S, I, label="基本条件の軌道")
 axes[1].plot(S[0], I[0], "o", label="開始点")
-axes[1].plot(S[peak_index], I[peak_index], "x", label="出力時刻でのI(t)の最大値")
+axes[1].plot(S[peak_index], I[peak_index], "x", label="出力時刻での $I(t)$ の最大値")
 axes[1].axvline(S_critical, color="gray", linestyle=":", label=r"$I(t)$ のピークの条件 $S=\gamma N/\beta$")
-axes[1].set_xlabel("感受性者数 S [人]")
+axes[1].set_xlabel("感受性者数 $S$ [人]")
 axes[1].set_ylabel("感染性を持つ人数 $I(t)$ [人]")
 for ax in axes:
     ax.grid(True)
     ax.legend()
-fig.suptitle("時系列とS・I相平面で読む感染性を持つ人数のピーク")
+fig.suptitle("時系列と $(S,I)$ 相平面で読む感染性を持つ人数のピーク")
 fig.tight_layout()
 fig.savefig(FIGURE_DIR / "phase.png", dpi=150)
 plt.show()
 ```
 
-![感染性を持つ人数の時系列とS・I相平面](figs/11/phase.png)
+![感染性を持つ人数の時系列と，感受性者数・感染性を持つ人数の相平面](figs/11/phase.png)
 
 開始点から左上へ進み，しきい値の付近を通過すると左下へ進む．**感染伝播率を一定にしても，感受性者が減ることで実効再生産数が下がり，感染性を持つ人数のピークが生じる**．観測した波の説明に使う場合は，感染伝播率の変化や再感染なども対象の条件に応じて検討する．
 
 ````{note} 演習3：初期に感染性を持つ人数とそのピーク
 
-1. 初期に感染性を持つ人数を10000[人]とする`I0_more`を設定し，他の係数・総人数・初期除去者数を本文と同じにせよ．`simulate_sir`で計算した結果を`S_more, I_more, R_more`に保存せよ．本文の`np.argmax`による計算を参考に，<span style="color:red">基本条件と変更後の感染性を持つ人数のピーク時刻・最大値の比較表を出力せよ</span>．
-2. 本文のS・I相平面の描画を参考に，<span style="color:red">二つの条件の軌道を重ねた比較図をNotebookに出力せよ</span>．しきい値の直線も示せ．
+1. 初期に感染性を持つ人数を10000[人]とする`I_initial_more`を設定し，他の係数・総人数・初期除去者数を本文と同じにせよ．`simulate_sir`で計算した結果を`S_more, I_more, R_more`に保存せよ．本文の`np.argmax`による計算を参考に，<span style="color:red">基本条件と変更後の感染性を持つ人数のピーク時刻・最大値の比較表を出力せよ</span>．
+2. 本文の $(S,I)$ 相平面の描画を参考に，<span style="color:red">二つの条件の軌道を重ねた比較図をNotebookに出力せよ</span>．しきい値の直線も示せ．
 ````
 
 ````{visible-answer} 演習3の解答例
@@ -562,8 +570,8 @@ plt.show()
 :emphasize-lines: 1
 :class: code-focus
 
-I0_more = 10000.0
-S_more, I_more, R_more = simulate_sir(beta, gamma, N, I0_more, R_initial, t_eval)
+I_initial_more = 10000.0
+S_more, I_more, R_more = simulate_sir(beta, gamma, N, I_initial_more, R_initial, t_eval)
 peak_index_more = np.argmax(I_more)
 ```
 
@@ -600,8 +608,8 @@ fig, ax = plt.subplots(figsize=(7, 4.5))
 ax.plot(S, I, label="基本条件")
 ax.plot(S_more, I_more, linestyle="--", label=r"$I(0)=10000$ 人")
 ax.axvline(S_critical, color="gray", linestyle=":", label=r"$I(t)$ のピークの条件 $S=\gamma N/\beta$")
-ax.set_title("初期に感染性を持つ人数とS・I相平面の軌道")
-ax.set_xlabel("感受性者数 S [人]")
+ax.set_title("初期に感染性を持つ人数と $(S,I)$ 相平面の軌道")
+ax.set_xlabel("感受性者数 $S$ [人]")
 ax.set_ylabel("感染性を持つ人数 $I(t)$ [人]")
 ax.grid(True)
 ax.legend()
@@ -617,7 +625,7 @@ plt.show()
 
 ### 日別新規感染者数
 
-**感染性を持つ人数** $I(t)$ と，**一日の間に新しく感染した人数**は異なる量である．モデルの瞬間的な新規感染発生率は $c(t)=\beta S(t)I(t)/N$ （人/日）である．時刻 $t_i$ から1日間の新規感染者数を $D_i$ （人）とすると，
+**感染性を持つ人数** $I(t)$ と，**一日の間に新しく感染した人数**は異なる量である．モデルで単位時間当たりに新たに感染する人数は $c(t)=\beta S(t)I(t)/N$ （人/日）である．時刻 $t_i$ から1日間の新規感染者数を $D_i$ （人）とすると，
 
 $$
 D_i=\int_{t_i}^{t_i+1}c(u)\,du=S(t_i)-S(t_i+1)
@@ -688,43 +696,59 @@ plt.show()
 
 ## 課題
 
-````{warning} 課題1：平均感染性期間の変更
+### 課題1の準備：初期の免疫の扱い
 
-1. 平均感染性期間を5日に変更し，感染伝播率は本文の0.3（1/日）に固定せよ．除去率を`gamma_short`へ保存し，<span style="color:red">基本再生産数を出力せよ</span>．
-2. 結果を`S_short,I_short,R_short`へ保存し，演習2の描画を使って，<span style="color:red">本文の感染性を持つ人数との比較図を出力せよ</span>．
+初めから感染伝播に関与せず，再感染しない人を $R(0)$ に含める仮定を置く． $S(0)=N-I(0)-R(0)$ なので，本文の計算関数は初期除去者数を変えるだけでこの条件を扱える．
+
+````{warning} 課題1：パラメタと初期値によるダイナミクスの変化
+
+**平均感染性期間と初期の免疫の有無をそれぞれ変え，感染性を持つ人数の時間変化を比較する**．感染伝播率，総人数，初期に感染性を持つ人数，計算期間は本文と同じにする．
+
+| 条件 | 平均感染性期間 | 初期除去者数 |
+| --- | --- | --- |
+| 基本条件 | 10日 | 0[人] |
+| 平均感染性期間の短縮 | 5日 | 0[人] |
+| 初期免疫の導入 | 10日 | 80000[人] |
+
+1. 除去率を変更した条件の結果を`S_short,I_short,R_short`，初期除去者数を変更した条件の結果を`S_immune,I_immune,R_immune`へ保存せよ．演習2の描画を参考に，<span style="color:red">3条件の感染性を持つ人数を重ねた比較図を出力せよ</span>．
+2. 各条件の計算開始時の実効再生産数を求め，<span style="color:red">感染性を持つ人数の初期の増減を2〜3文程度で説明せよ</span>．実効再生産数と1の大小を根拠とせよ．
 
 ````
 
 ````{visible-answer} 課題1の解答例
 
-平均感染性期間は $1/\gamma$ なので，除去率をその逆数にする．本文の感染伝播率を固定して計算する．
+**1．パラメタと初期値の変更による比較**
+
+平均感染性期間は $1/\gamma$ なので，5日とする場合は除去率をその逆数にする．本文の係数を上書きせず，二つの条件を別々に計算する．
 
 % cell:hw1_calc
 ```{code-block} python
 :linenos:
-:emphasize-lines: 1
+:emphasize-lines: 1,4
 :class: code-focus
 
 gamma_short = 1 / 5
-print(f"基本再生産数: {beta / gamma_short:.1f}")
-S_short, I_short, R_short = simulate_sir(beta, gamma_short, N, I0, R_initial, t_eval)
+S_short, I_short, R_short = simulate_sir(beta, gamma_short, N, I_initial, R_initial, t_eval)
+
+R_immune_initial = 80000.0
+S_immune, I_immune, R_immune = simulate_sir(beta, gamma, N, I_initial, R_immune_initial, t_eval)
 ```
 
-% output:hw1_calc
-```text
-基本再生産数: 1.5
-```
-
-演習2の変更後の系列を置き換えて比較する．
+演習2の図に比較する系列を追加し，3条件の時間変化を重ねる．
 
 % cell:hw1_plot
-```python
+```{code-block} python
+:linenos:
+:emphasize-lines: 4
+:class: code-focus
+
 fig, ax = plt.subplots(figsize=(8, 4))
 ax.plot(t_eval, I, label="基本条件")
-ax.plot(t_eval, I_short, linestyle="--", label="変更後")
+ax.plot(t_eval, I_short, linestyle="--", label="平均感染性期間：5日")
+ax.plot(t_eval, I_immune, linestyle=":", label="初期除去者数：80000人")
 ax.set_xlabel("経過時間 [日]")
-ax.set_ylabel("感染性を持つ人数 [人]")
-ax.set_title("平均感染性期間を5日とした場合")
+ax.set_ylabel("感染性を持つ人数 $I(t)$ [人]")
+ax.set_title("パラメタと初期値によるダイナミクスの変化")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
@@ -732,52 +756,123 @@ fig.savefig(FIGURE_DIR / "homework1.png", dpi=150)
 plt.show()
 ```
 
-![平均感染性期間を変えたときの感染性を持つ人数の比較](figs/11/homework1.png)
+![平均感染性期間の短縮・初期免疫の導入と基本条件の比較](figs/11/homework1.png)
+
+**2．実効再生産数と初期の増減**
+
+本文の $\mathcal{R}_{\mathrm{eff}}(0)=(\beta/\gamma)S(0)/N$ を，各条件の係数と初期感受性者数で計算する．
+
+% cell:hw1_report
+```python
+reproduction_short_initial = (beta / gamma_short) * S_short[0] / N
+reproduction_immune_initial = (beta / gamma) * S_immune[0] / N
+print(f"基本条件の初期の実効再生産数: {reproduction_initial:.3f}")
+print(f"平均感染性期間を5日とした条件: {reproduction_short_initial:.3f}")
+print(f"初期除去者数を80000人とした条件: {reproduction_immune_initial:.3f}")
+```
+
+% output:hw1_report
+```text
+基本条件の初期の実効再生産数: 2.997
+平均感染性期間を5日とした条件: 1.498
+初期除去者数を80000人とした条件: 0.597
+```
+
+基本条件と平均感染性期間を5日とした条件では，初期の実効再生産数がそれぞれ2.997，約1.50で1より大きいため，感染性を持つ人数は増加する．初期除去者数を80000[人]とした条件では，初期感受性者数が19900[人]に減り，実効再生産数が0.597で1未満となるため，計算開始時から減少する．
 
 ````
 
-### 課題2の準備：初期の免疫の扱い
+### 課題2の準備：感染性待ち時間
 
-初めから感染伝播に関与せず，再感染しない人を $R(0)$ に含める仮定を置く． $S(0)=N-I(0)-R(0)$ なので，本文の計算関数は初期除去者数を変えるだけでこの条件を扱える．
+感染してから感染性を持つまでの期間を**感染性待ち時間**（latent period）と呼ぶ．感染から発症までの**潜伏期間**（incubation period）とは区別する．この待ち時間を表すため，感染済みでまだ感染性を持たない人の区画を追加したものがSEIRモデルである．
 
-````{warning} 課題2：初めから免疫を持つ人の導入
+$$
+\dfrac{dS}{dt}=-\beta SI/N,\quad \dfrac{dE}{dt}=\beta SI/N-\sigma E,\quad
+\dfrac{dI}{dt}=\sigma E-\gamma I,\quad \dfrac{dR}{dt}=\gamma I.
+$$
 
-1. 本文の係数と総人数を固定し，初期除去者数を80000[人]に変えよ．結果を`S_immune,I_immune,R_immune`へ保存し，<span style="color:red">基本条件の感染性を持つ人数と重ねた図を出力せよ</span>．
-2. 計算開始時の実効再生産数を式から求め，<span style="color:red">感染性を持つ人数の初期の増減を理由とともに説明せよ</span>．
+- $E(t)$ ：感染済みでまだ感染性を持たない人数（人）．英語のexposedに由来する．
+- $\sigma>0$ ： $E$ から $I$ へ移る率（1/日）．この一定率の仮定の下で，感染性を獲得するまでの平均感染性待ち時間は $1/\sigma$ 日となる．
+- 総人数は $S+E+I+R=N$ とし，他の記号は本文と同じ量を表す．
+
+$S$ から出る新規感染者は $E$ へ入り， $E$ から $I$ への移動に新たな流れ $\sigma E$ を用いる．
+
+````{warning} 課題2：SEIRモデルへの拡張
+
+1. 本文の`sir_rhs`と`simulate_sir`を参考に，`seir_rhs(t, state, beta, gamma, sigma, N)`と`simulate_seir(beta, gamma, sigma, N, E0, I_initial, R_initial, t_eval)`を用いる．状態を`[S,E,I,R]`へ増やせ．初期の $E$ を0[人]，平均感染性待ち時間を3日として，<span style="color:red">SEIRの関数を定義し数値計算せよ</span>．その他の条件は本文と同じにし，結果を`S_seir,E_seir,I_seir,R_seir`に保存せよ．
+2. 本文の`I`と`I_seir`を重ねた<span style="color:red">比較図を出力せよ</span>．
 
 ````
 
 ````{visible-answer} 課題2の解答例
 
-初期除去者数だけを変更すると，関数内で初期感受性者数が減る．感染伝播率と除去率は本文の値を使う．
+**1．SEIRモデルの実装と計算**
 
-% cell:hw2_calc
+区画を一つ増やし，感染による流入先を $E$ へ変更する．
+
+% cell:hw2_rhs
 ```{code-block} python
 :linenos:
-:emphasize-lines: 1
+:emphasize-lines: 2,4,6
 :class: code-focus
 
-R_immune_initial = 80000.0
-S_immune, I_immune, R_immune = simulate_sir(beta, gamma, N, I0, R_immune_initial, t_eval)
-reproduction_immune_initial = (beta / gamma) * S_immune[0] / N
-print(f"初期の実効再生産数: {reproduction_immune_initial:.3f}")
+def seir_rhs(t, state, beta, gamma, sigma, N):
+    S, E, I, R = state
+    infection = beta * S * I / N
+    progression = sigma * E
+    removal = gamma * I
+    return [-infection, infection - progression, progression - removal, removal]
 ```
 
-% output:hw2_calc
+本文の計算関数の初期状態に $E$ を追加し，四つの配列を返す．
+
+% cell:hw2_function
+```{code-block} python
+:linenos:
+:emphasize-lines: 2,4-5
+:class: code-focus
+
+def simulate_seir(beta, gamma, sigma, N, E0, I_initial, R_initial, t_eval):
+    S_initial = N - E0 - I_initial - R_initial
+    sol = solve_ivp(
+        seir_rhs, (t_eval[0], t_eval[-1]), [S_initial, E0, I_initial, R_initial],
+        t_eval=t_eval, args=(beta, gamma, sigma, N), rtol=1e-8, atol=1e-7,
+    )
+    return sol.y
+```
+
+平均感染性待ち時間を3日として係数を設定し，初期の $E$ を0人として計算する．
+
+% cell:hw2_calc
+```python
+sigma = 1 / 3
+S_seir, E_seir, I_seir, R_seir = simulate_seir(beta, gamma, sigma, N, 0.0, I_initial, R_initial, t_eval)
+```
+
+四つの区画を足し，総人数の保存を確かめる．
+
+% cell:hw2_report
+```python
+print(f"総人数の最大のずれ: {np.max(np.abs(S_seir + E_seir + I_seir + R_seir - N)):.2e} [人]")
+```
+
+% output:hw2_report
 ```text
-初期の実効再生産数: 0.597
+総人数の最大のずれ: 4.37e-11 [人]
 ```
 
-演習2の図と同じ方法で，初期条件の違いを重ねる．
+**2．SIRモデルとの比較**
+
+演習2の描画を使い，待ち時間を追加した感染性を持つ人数を比較する．
 
 % cell:hw2_plot
 ```python
 fig, ax = plt.subplots(figsize=(8, 4))
-ax.plot(t_eval, I, label="基本条件")
-ax.plot(t_eval, I_immune, linestyle="--", label="変更後")
+ax.plot(t_eval, I, label="SIRモデル")
+ax.plot(t_eval, I_seir, linestyle="--", label="SEIRモデル")
 ax.set_xlabel("経過時間 [日]")
 ax.set_ylabel("感染性を持つ人数 [人]")
-ax.set_title("初期除去者数を8万人とした場合")
+ax.set_title("感染性待ち時間の追加")
 ax.grid(True)
 ax.legend()
 fig.tight_layout()
@@ -785,9 +880,9 @@ fig.savefig(FIGURE_DIR / "homework2.png", dpi=150)
 plt.show()
 ```
 
-![初期免疫の仮定による感染性を持つ人数の比較](figs/11/homework2.png)
+![感染性待ち時間の導入による感染性を持つ人数の比較](figs/11/homework2.png)
 
-**2．増減**：初期の実効再生産数は0.597で1未満なので，感染性を持つ人数は計算開始時から減少する．これは初期感受性者数が19900[人]となり，感染による流入より除去による流出が大きくなるためである．
+追加の区画で待つため，同じ感染伝播率でも感染が次の感染へつながる時間が変わる．なお，新規感染は $S$ から $E$ への移行であり， $E$ から $I$ への移行は感染性の獲得を表す．
 
 ````
 
@@ -811,7 +906,7 @@ plt.show()
 
 一定の除去率 $\gamma>0$ により $\dfrac{dJ}{d\tau}=-\gamma J$ に従うとき，平均感染性期間は $1/\gamma$ 日である．
 
-**証明・ステップ1：区画Iに残る割合**
+**証明・ステップ1**：区画 $I$ に残る割合
 
 第2回の減衰モデルより，
 
@@ -836,94 +931,101 @@ $q(0)=1$ であり， $\gamma>0$ より $q(\tau)\to0$ となる．本文の $\ga
 
 ## 自主学習用の発展課題
 
-### 感染性待ち時間
+### SEIRモデルの流行初期の増加率
 
-感染してから感染性を持つまでの期間を**感染性待ち時間**（latent period）と呼ぶ．感染から発症までの**潜伏期間**（incubation period）とは区別する．この待ち時間を表すため，感染済みでまだ感染性を持たない人の区画を追加したものがSEIRモデルである．
+感染性待ち時間を変えると，次の感染につながるまでの時間も変わる．流行初期の感受性者数がほとんど減っていない期間を考え， $S(t)$ を初期感受性者数 $S_0=S(0)$ で近似する．課題2の方程式は次の連立系になる．
 
 $$
-\dfrac{dS}{dt}=-\beta SI/N,\quad \dfrac{dE}{dt}=\beta SI/N-\sigma E,\quad
-\dfrac{dI}{dt}=\sigma E-\gamma I,\quad \dfrac{dR}{dt}=\gamma I.
+\dfrac{dE}{dt}=\beta\frac{S_0}{N}I-\sigma E,\qquad
+\dfrac{dI}{dt}=\sigma E-\gamma I.
 $$
 
-- $E(t)$ ：感染済みでまだ感染性を持たない人数（人）．英語のexposedに由来する．
-- $\sigma>0$ ：EからIへ移る率（1/日）．この一定率の仮定の下で，感染性を獲得するまでの平均感染性待ち時間は $1/\sigma$ 日となる．
-- 総人数は $S+E+I+R=N$ とし，他の記号は本文と同じ量を表す．
+この連立系が持つ指数関数形の解を調べるため， $E(t)=Ae^{\lambda t}$ ， $I(t)=Be^{\lambda t}$ と置く．
 
-Sから出る新規感染者はEへ入り，EからIへの移動に新たな流れ $\sigma E$ を用いる．
+- $A,B>0$ ：指数関数形の解における二つの区画の初期人数（人）．
+- $\lambda$ ：指数関数形の解の増加率（1/日）．正なら増加，負なら減少を表す．
 
-````{note} 発展課題1：SEIRへの拡張
+````{note} 発展課題1：感染性待ち時間と初期増加率
 
-1. 本文の`sir_rhs`と`simulate_sir`を参考に，`seir_rhs(t, state, beta, gamma, sigma, N)`と`simulate_seir(beta, gamma, sigma, N, E0, I0, R_initial, t_eval)`を用いる．状態を`[S,E,I,R]`へ増やせ．初期の`E`を0[人]，平均感染性待ち時間を3日として，<span style="color:red">SEIRの関数を定義し数値計算せよ</span>．その他の条件は本文と同じにし，結果を`S_seir,E_seir,I_seir,R_seir`に保存せよ．
-2. 本文の`I`と`I_seir`を重ねた<span style="color:red">比較図を出力せよ</span>．
+1. 指数関数形の解を上の連立系へ代入し， $A,B$ を消去せよ． $\lambda$ の二次方程式を解き，<span style="color:red">大きい方の根</span> $\color{red}\lambda_+$ <span style="color:red">を係数で表せ</span>．
+2. 感染伝播率・除去率・総人数・初期感受性者数を本文と同じにし，平均感染性待ち時間を1日・3日・7日とせよ．導いた式を使い，<span style="color:red">平均感染性待ち時間と増加率の比較表を出力せよ</span>．
 
 ````
 
 ````{visible-answer} 発展課題1の解答例
 
-区画を一つ増やし，感染による流入先をEへ変更する．
+**1．増加率の導出**
 
-% cell:advanced1_rhs
-```python
-def seir_rhs(t, state, beta, gamma, sigma, N):
-    S, E, I, R = state
-    infection = beta * S * I / N
-    progression = sigma * E
-    removal = gamma * I
-    return [-infection, infection - progression, progression - removal, removal]
-```
+**主張**
 
-本文の計算関数の初期状態にEを追加し，四つの配列を返す．
+$\beta S_0/N>\gamma>0$ ， $\sigma>0$ のとき，上の連立系は正の初期人数から指数関数的に増加する解を持ち，その増加率は，
 
-% cell:advanced1_function
-```python
-def simulate_seir(beta, gamma, sigma, N, E0, I0, R_initial, t_eval):
-    S_initial = N - E0 - I0 - R_initial
-    sol = solve_ivp(seir_rhs, (t_eval[0], t_eval[-1]),
-                    [S_initial, E0, I0, R_initial], t_eval=t_eval,
-                    args=(beta, gamma, sigma, N), rtol=1e-8, atol=1e-7)
-    return sol.y
-```
+$$
+\lambda_+=\frac{-(\sigma+\gamma)
++\sqrt{(\sigma-\gamma)^2+4\sigma\beta S_0/N}}{2}>0
+$$
 
-平均感染性待ち時間を3日として係数を設定し，初期のEを0人として計算する．
+である．
+
+**証明・ステップ1：指数関数形の代入**
+
+$E(t)=Ae^{\lambda t}$ ， $I(t)=Be^{\lambda t}$ を代入し，共通因子 $e^{\lambda t}>0$ を除くと，
+
+$$
+(\lambda+\sigma)A=\beta\frac{S_0}{N}B,\qquad
+(\lambda+\gamma)B=\sigma A
+$$
+
+となる．
+
+**証明・ステップ2：初期人数の消去**
+
+第2式を用いて $A$ を消去し， $B>0$ で割ると，
+
+$$
+(\lambda+\sigma)(\lambda+\gamma)=\sigma\beta S_0/N,
+$$
+
+すなわち，
+
+$$
+\lambda^2+(\sigma+\gamma)\lambda
++\sigma(\gamma-\beta S_0/N)=0
+$$
+
+を得る．解の公式より，大きい方の根は主張の式になる．定数項が負なので二つの根の符号は異なり， $\lambda_+>0$ である．
+
+**初期条件と適用範囲の確認**
+
+$B>0$ に対し， $A=(\lambda_++\gamma)B/\sigma>0$ とすれば，主張の指数関数形の解を得る．この式は $S(t)$ を一定とした流行初期の近似に対応する．課題2の $E(0)=0$ では，開始直後は $\dfrac{dI}{dt}=-\gamma I<0$ となり，感染済みの人が区画 $E$ に蓄積してから $I$ への流入が増える．
+
+**2．平均感染性待ち時間と増加率の比較**
+
+待ち時間の逆数から $\sigma$ を計算し，解の公式を配列に適用する．本文の`np.sqrt`と表形式の出力を使う．
 
 % cell:advanced1_calc
 ```python
-sigma = 1 / 3
-S_seir, E_seir, I_seir, R_seir = simulate_seir(beta, gamma, sigma, N, 0.0, I0, R_initial, t_eval)
+waiting_days = np.array([1.0, 3.0, 7.0])
+sigma_compare = 1 / waiting_days
+growth_rates = (-(sigma_compare + gamma)
+                + np.sqrt((sigma_compare - gamma) ** 2
+                          + 4 * sigma_compare * beta * S_initial / N)) / 2
+growth_comparison = pd.DataFrame({
+    "平均感染性待ち時間 [日]": waiting_days,
+    "初期増加率 [1/日]": growth_rates,
+})
+print(growth_comparison.round(4).to_string(index=False))
 ```
 
-四つの区画を足し，総人数の保存を確かめる．
-
-% cell:advanced1_report
-```python
-print(f"総人数の最大のずれ: {np.max(np.abs(S_seir + E_seir + I_seir + R_seir - N)):.2e} [人]")
-```
-
-% output:advanced1_report
+% output:advanced1_calc
 ```text
-総人数の最大のずれ: 4.37e-11 [人]
+ 平均感染性待ち時間 [日]  初期増加率 [1/日]
+           1.0       0.1587
+           3.0       0.1202
+           7.0       0.0866
 ```
 
-演習2の描画を使い，待ち時間を追加した感染性を持つ人数を比較する．
-
-% cell:advanced1_plot
-```python
-fig, ax = plt.subplots(figsize=(8, 4))
-ax.plot(t_eval, I, label="基本条件")
-ax.plot(t_eval, I_seir, linestyle="--", label="SEIR")
-ax.set_xlabel("経過時間 [日]")
-ax.set_ylabel("感染性を持つ人数 [人]")
-ax.set_title("感染性待ち時間の追加")
-ax.grid(True)
-ax.legend()
-fig.tight_layout()
-fig.savefig(FIGURE_DIR / "advanced1.png", dpi=150)
-plt.show()
-```
-
-![感染性待ち時間の導入による感染性を持つ人数の比較](figs/11/advanced1.png)
-
-追加の区画で待つため，同じ感染伝播率でも感染が次の感染へつながる時間が変わる．なお，新規感染はSからEへの移行であり，EからIへの移行は感染性の獲得を表す．
+同じ感染伝播率・除去率でも，平均感染性待ち時間が長いほど増加率が小さくなる．この近似で増加する解を持つ条件は $\beta S_0/(\gamma N)>1$ であり，感染性待ち時間は増加の速さに影響する．
 
 ````
 
@@ -941,7 +1043,7 @@ $$
 
 ````{note} 発展課題2：保存量と感染性を持つ人数の最大値
 
-1. 連鎖律とSIRの方程式を用い， $\color{red}\dfrac{d}{dt}H(S(t),I(t))=0$ <span style="color:red">を証明せよ</span>．
+1. 連鎖律とSIRモデルの方程式を用い， $\color{red}\dfrac{d}{dt}H(S(t),I(t))=0$ <span style="color:red">を証明せよ</span>．
 2. $S_0>S_{\mathrm{crit}}$ ， $I_0>0$ とする．保存量と $I(t)$ のピークの条件 $S=S_{\mathrm{crit}}$ を使い，<span style="color:red">感染性を持つ人数の最大値を初期条件と係数で表す式を導け</span>．
 3. 本文の条件で，導いた式による感染性を持つ人数の最大値と1日間隔の出力での最大値を求め，<span style="color:red">両者の比較表を出力せよ</span>．
 ````
@@ -1012,7 +1114,7 @@ $S_0=S_{\mathrm{crit}}$ なら，この式は $I_{\mathrm{peak}}=I_0$ となる�
 
 % cell:advanced2_calc
 ```python
-I_peak_formula = I0 + S[0] - S_critical - S_critical * np.log(S[0] / S_critical)
+I_peak_formula = I_initial + S[0] - S_critical - S_critical * np.log(S[0] / S_critical)
 peak_comparison = pd.DataFrame({
     "求め方": ["保存量からの式", "1日間隔で出力した数値解"],
     "I(t)の最大値 [人]": [I_peak_formula, I[peak_index]],
