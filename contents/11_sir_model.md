@@ -125,11 +125,12 @@ FIGURE_DIR.mkdir(parents=True, exist_ok=True)
 cases = pd.read_csv(DATA_DIR / "covid19_new_cases_daily.csv", parse_dates=["date"])
 ```
 
-列名・期間・欠損値を確認する．
+先頭と末尾のデータ，列名・期間・欠損値を確認する．
 
 % cell:inspect
 ```python
 print(cases.head())
+print(cases.tail())
 print("期間:", cases["date"].min().date(), "〜", cases["date"].max().date())
 print("欠損値の数:")
 print(cases.isna().sum().to_string())
@@ -143,6 +144,12 @@ print(cases.isna().sum().to_string())
 2 2020-01-18                0                  0                0
 3 2020-01-19                0                  0                0
 4 2020-01-20                0                  0                0
+           date  new_cases_japan  new_cases_saitama  new_cases_tokyo
+1204 2023-05-04             7303                236              994
+1205 2023-05-05             5793                241              906
+1206 2023-05-06             6257                272             1062
+1207 2023-05-07            14344                774             2345
+1208 2023-05-08             9489                350             1331
 期間: 2020-01-16 〜 2023-05-08
 欠損値の数:
 date                 0
@@ -150,6 +157,31 @@ new_cases_japan      0
 new_cases_saitama    0
 new_cases_tokyo      0
 ```
+
+収録された全期間について，全国・埼玉県・東京都の日別新規陽性者数を描き，地域ごとの推移と波の繰り返しを確認する．
+
+% cell:data_all_plot
+```python
+fig, axes = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
+axes[0].plot(cases["date"], cases["new_cases_japan"])
+axes[0].set_title("全国")
+axes[1].plot(cases["date"], cases["new_cases_saitama"])
+axes[1].set_title("埼玉県")
+axes[2].plot(cases["date"], cases["new_cases_tokyo"])
+axes[2].set_title("東京都")
+for ax in axes:
+    ax.set_ylabel("日別新規陽性者数 [人]")
+    ax.grid(True)
+axes[2].set_xlabel("報告日")
+fig.suptitle("報告日別新規陽性者数の全期間の推移")
+fig.tight_layout()
+fig.savefig(FIGURE_DIR / "data_all.png", dpi=150)
+plt.show()
+```
+
+- **コードの補足**：`sharex=True`で3枚の図の横軸を共通にし，同じ時期の推移を比較する．
+
+![全国・埼玉県・東京都の報告日別新規陽性者数の全期間の推移](figs/11/data_all.png)
 
 全国の2022年7〜9月の報告数を取り出す．
 
@@ -238,7 +270,7 @@ flowchart LR
 | $\beta SI/N$ | $S$ | $I$ | $S$ の減少と $I$ の増加 |
 | $\gamma I$ | $I$ | $R$ | $I$ の減少と $R$ の増加 |
 
-第10回の接触項と同様に，二つの人数の積を使う．今回は，感染性者1人が接触する相手のうち感受性者である割合を $S/N$ とし，一人あたりの発生率 $\beta S/N$ に感染性を持つ人数 $I$ を掛けている．
+第10回の接触項と同様に，二つの人数の積を使う．一様に混ざる集団では，感受性者1人が接触する相手のうち感染性を持つ人の割合は $I/N$ である．感受性者1人当たりの感染率 $\beta I/N$ に感受性者数 $S$ を掛けると，集団全体で単位時間当たりに新たに感染する人数 $\beta SI/N$ が得られる．
 
 **流入と流出を同じ大きさで記述することが，区画モデルの立式の要点である**．標準的なSIRモデルの背景と再生産数については，[Hethcoteの解説論文](https://epubs.siam.org/doi/abs/10.1137/S0036144500371907)も参照できる．
 
@@ -259,7 +291,7 @@ def sir_rhs(t, state, beta, gamma, N):
 ```
 ````
 
-````{visible-answer} 演習1の解答例
+````{hidden-answer} 演習1の解答例
 
 同じ人数の移動を，移動元では負，移動先では正として書く．
 
@@ -299,10 +331,10 @@ N = 100000.0
 beta, gamma = 0.3, 0.1
 I_initial, R_initial = 100.0, 0.0
 S_initial = N - I_initial - R_initial
-t_eval = np.arange(161, dtype=float)
+t_eval = np.linspace(0, 160, 16001)
 ```
 
-- **コードの補足**：`np.arange(161, dtype=float)`は，0から160までの161時点を浮動小数点数で作る．この例では1日ごとに解を取り出す．
+- **コードの補足**：`np.linspace(0, 160, 16001)`は，0日から160日までを0.01日間隔で分けた16001時点を作る．ピークの時刻を細かく調べるため，この間隔で解を取り出す．
 
 ### 数値解の計算
 
@@ -330,7 +362,7 @@ def simulate_sir(beta, gamma, N, I_initial, R_initial, t_eval):
 S, I, R = simulate_sir(beta, gamma, N, I_initial, R_initial, t_eval)
 ```
 
-最小人数と，保存される総人数のずれを確認する．
+各区画の人数が負になっていないことと，総人数が保存されていることを確認する．
 
 % cell:base_report
 ```python
@@ -341,7 +373,7 @@ print(f"総人数の最大のずれ: {np.max(np.abs(S + I + R - N)):.2e} [人]")
 % output:base_report
 ```text
 各区画の最小人数: S = 5945.42, I = 2.96, R = 0.00 [人]
-総人数の最大のずれ: 5.82e-11 [人]
+総人数の最大のずれ: 7.28e-11 [人]
 ```
 
 三つの区画の人数を同じ時間軸に描く．
@@ -419,12 +451,12 @@ print(f"計算開始時の実効再生産数: {reproduction_initial:.3f}")
 
 ````{note} 演習2：感染伝播率の変更
 
-1. 基本再生産数が1.5となる感染伝播率を求め，`beta_low`に保存せよ．他の条件は本文と同じにせよ．結果を`S_low,I_low,R_low`へ保存し，基本条件の`I`と重ねた<span style="color:red">比較図を出力せよ</span>．
+1. 基本再生産数が1.5となる感染伝播率を求め，`beta_low`に保存せよ．他の条件は本文と同じにせよ．結果を`S_low,I_low,R_low`へ保存せよ．横軸を経過時間`t_eval`，縦軸を感染性を持つ人数とし，基本条件の`I`と変更後の`I_low`を重ねた<span style="color:red">比較図を出力せよ</span>．凡例で二つの条件を区別せよ．
 2. 基本条件と変更後の<span style="color:red">基本再生産数を出力せよ</span>．
 
 ````
 
-````{visible-answer} 演習2の解答例
+````{hidden-answer} 演習2の解答例
 
 基本再生産数の式を感染伝播率について解くと，感染伝播率は基本再生産数と除去率の積になる．その値で本文と同じ計算を行う．
 
@@ -485,7 +517,11 @@ $$
 \{(S,I)\in\mathbb{R}^2\mid S\geq0,\ I\geq0,\ S+I\leq N\}
 $$
 
-という三角形の領域である．この中の軌道を，変化率の符号から読む．
+という三角形の領域である．頂点は $(0,0)$ ， $(N,0)$ ， $(0,N)$ であり，斜辺 $S+I=N$ の上では $R=0$ となる．
+
+![感受性者数Sと感染性を持つ人数Iの相平面上で，Sが0以上，Iが0以上，SとIの和がN以下となる三角形の領域](figs/11/state_region.png)
+
+この中の軌道を，変化率の符号から読む．
 
 - **横方向**： $S>0,I>0$ では $\dfrac{dS}{dt}<0$ なので，軌道は左へ進む．
 - **縦方向**： $I>0$ では， $S$ が $\gamma N/\beta$ より大きければ上へ，小さければ下へ進む．
@@ -502,53 +538,60 @@ $$
 
 が全てである．ここで $s$ は平衡点での感受性者数を表す． $I>0$ で縦方向の変化が止まる瞬間と，系全体が停止する平衡点を対応させて考える．
 
-しきい値と，1日間隔の出力で感染性を持つ人数が最大となる時刻を求める．
+しきい値と，0.01日間隔の出力で感染性を持つ人数が最大となる時刻を求める．
 
 % cell:peak
 ```python
 S_critical = gamma * N / beta
 peak_index = np.argmax(I)
 print(f"感染性を持つ人数がピークとなる感受性者数: {S_critical:.1f} [人]")
-print(f"1日間隔の出力でのI(t)のピーク時刻: {t_eval[peak_index]:.0f} [日]")
+print(f"0.01日間隔の出力でのI(t)のピーク時刻: {t_eval[peak_index]:.2f} [日]")
 print(f"その時刻の感染性を持つ人数: {I[peak_index]:.1f} [人]")
 print(f"その時刻の感受性者数: {S[peak_index]:.1f} [人]")
 ```
 
-- **コードの補足**：`np.argmax(I)`は，配列`I`の最大値がある位置を返す．ここで得る時刻は1日間隔の出力時刻から選んでいるため，連続時間の正確なピーク時刻には近似誤差がある．
+- **コードの補足**：`np.argmax(I)`は，配列`I`の最大値がある位置を返す．0.01日間隔の出力時刻から最大値を選ぶことで，ピークを示す点をヌルクラインとの交点に近づける．
 
 % output:peak
 ```text
 感染性を持つ人数がピークとなる感受性者数: 33333.3 [人]
-1日間隔の出力でのI(t)のピーク時刻: 38 [日]
-その時刻の感染性を持つ人数: 30062.3 [人]
-その時刻の感受性者数: 34419.2 [人]
+0.01日間隔の出力でのI(t)のピーク時刻: 38.36 [日]
+その時刻の感染性を持つ人数: 30079.6 [人]
+その時刻の感受性者数: 33319.2 [人]
 ```
 
-左に感染性を持つ人数の時系列，右に $(S,I)$ 相平面の軌道を描き，出力時刻での最大値を丸印で示す．
+左に感染性を持つ人数の時系列，右に $(S,I)$ 相平面の三角形の領域と軌道を描く．出力時刻での最大値に対応する点は，左右とも橙色の丸印で示す．
 
 % cell:phase_plot
 ```python
-fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 axes[0].plot(t_eval, I, label="基本条件")
-axes[0].plot(t_eval[peak_index], I[peak_index], "o", label="出力時刻での $I(t)$ の最大値")
+axes[0].plot(t_eval[peak_index], I[peak_index], "o", color="tab:orange", label="出力時刻での $I(t)$ の最大値")
 axes[0].set_xlabel("経過時間 [日]")
 axes[0].set_ylabel("感染性を持つ人数 $I(t)$ [人]")
+axes[1].fill_between([0, N], [N, 0], 0, color="#eaf2fb", label=r"取り得る領域 $S+I\leq N$")
+axes[1].plot([0, N], [N, 0], color="#b66a20", label=r"境界 $S+I=N$")
 axes[1].plot(S, I, label="基本条件の軌道")
-axes[1].plot(S[0], I[0], "o", label="開始点")
-axes[1].plot(S[peak_index], I[peak_index], "x", label="出力時刻での $I(t)$ の最大値")
+axes[1].plot(S[0], I[0], "o", color="black", label="開始点")
+axes[1].plot(S[peak_index], I[peak_index], "o", color="tab:orange", label="出力時刻での $I(t)$ の最大値")
 axes[1].axvline(S_critical, color="gray", linestyle=":", label=r"$I(t)$ のピークの条件 $S=\gamma N/\beta$")
 axes[1].set_xlabel("感受性者数 $S$ [人]")
 axes[1].set_ylabel("感染性を持つ人数 $I(t)$ [人]")
+axes[1].set_xlim(0, N)
+axes[1].set_ylim(0, N)
+axes[1].set_aspect("equal")
 for ax in axes:
     ax.grid(True)
-    ax.legend()
+    ax.legend(loc="upper right")
 fig.suptitle("時系列と $(S,I)$ 相平面で読む感染性を持つ人数のピーク")
 fig.tight_layout()
 fig.savefig(FIGURE_DIR / "phase.png", dpi=150)
 plt.show()
 ```
 
-![感染性を持つ人数の時系列と，感受性者数・感染性を持つ人数の相平面](figs/11/phase.png)
+- **コードの補足**：`fill_between`は斜辺と横軸の間を塗り，三角形の領域を示す．`set_aspect("equal")`は横軸と縦軸の1単位の長さをそろえる．
+
+![感染性を持つ人数の時系列と，三角形の領域・境界・軌道を示した相平面．左右の橙色の丸印は同じ時刻の最大値に対応する](figs/11/phase.png)
 
 開始点から左上へ進み，しきい値の付近を通過すると左下へ進む．**感染伝播率を一定にしても，感受性者が減ることで実効再生産数が下がり，感染性を持つ人数のピークが生じる**．観測した波の説明に使う場合は，感染伝播率の変化や再感染なども対象の条件に応じて検討する．
 
@@ -558,7 +601,7 @@ plt.show()
 2. 本文の $(S,I)$ 相平面の描画を参考に，<span style="color:red">二つの条件の軌道を重ねた比較図をNotebookに出力せよ</span>．しきい値の直線も示せ．
 ````
 
-````{visible-answer} 演習3の解答例
+````{hidden-answer} 演習3の解答例
 
 **1．初期条件の変更と感染性を持つ人数のピークの比較**
 
@@ -584,7 +627,7 @@ peak_table = pd.DataFrame({
     "I(t)のピーク時刻 [日]": [t_eval[peak_index], t_eval[peak_index_more]],
     "I(t)の最大値 [人]": [I[peak_index], I_more[peak_index_more]],
 })
-print(peak_table.round(1).to_string(index=False))
+print(peak_table.round(2).to_string(index=False))
 ```
 
 - **コードの補足**：`to_string(index=False)`は行番号を付けずに表を出力する．
@@ -592,8 +635,8 @@ print(peak_table.round(1).to_string(index=False))
 % output:ex3_report
 ```text
          条件  I(t)のピーク時刻 [日]  I(t)の最大値 [人]
-       基本条件            38.0       30062.3
-I(0)=10000人            14.0       33553.2
+       基本条件           38.36      30079.60
+I(0)=10000人           13.83      33558.27
 ```
 
 **解説**：`I`の最大値の位置を取り出す方法は本文と同じである．初期条件を変えると，感受性者数がしきい値まで減る時刻も変わる．
@@ -637,16 +680,18 @@ $$
 
 **一日に新しく感染した人数は，その一日の感受性者数の減少量から求められる**．これを観測モデルで報告日別新規陽性者数へ対応付ける．例えば報告される割合と，感染から報告までの遅れを定めるには，検査・報告の記録が追加で必要になる．
 
-隣り合う日の感受性者数の差を取り，日区間の中央に配置する．
+日別の人数を求めるため，同じモデルの解を1日間隔で取り出す．隣り合う日の感受性者数の差を取り，日区間の中央に配置する．
 
 % cell:incidence
 ```python
-daily = S[:-1] - S[1:]
-t_daily = t_eval[:-1] + 0.5
+t_days = np.arange(161, dtype=float)
+S_days, I_days, R_days = simulate_sir(beta, gamma, N, I_initial, R_initial, t_days)
+daily = S_days[:-1] - S_days[1:]
+t_daily = t_days[:-1] + 0.5
 print(f"モデルの日別新規感染者数の最大値: {daily.max():.0f} 人")
 ```
 
-- **コードの補足**：`S[:-1]`と`S[1:]`は日区間の始めと終わりを対応させる．161時点の状態から160日区間の人数を求める．
+- **コードの補足**：`t_days`は0日から160日までの1日間隔の出力時刻である．`S_days[:-1]`と`S_days[1:]`で日区間の始めと終わりを対応させ，160日区間の人数を求める．
 
 % output:incidence
 ```text
@@ -660,7 +705,7 @@ print(f"モデルの日別新規感染者数の最大値: {daily.max():.0f} 人"
 
 ````
 
-````{visible-answer} 演習4の解答例
+````{hidden-answer} 演習4の解答例
 
 本文の時系列と相平面の図を上下2段に変更し，上段に感染性を持つ人数，下段に日別人数を描く．
 
@@ -711,11 +756,11 @@ plt.show()
 | 初期免疫の導入 | 10日 | 80000[人] |
 
 1. 除去率を変更した条件の結果を`S_short,I_short,R_short`，初期除去者数を変更した条件の結果を`S_immune,I_immune,R_immune`へ保存せよ．演習2の描画を参考に，<span style="color:red">3条件の感染性を持つ人数を重ねた比較図を出力せよ</span>．
-2. 各条件の計算開始時の実効再生産数を求め，<span style="color:red">感染性を持つ人数の初期の増減を2〜3文程度で説明せよ</span>．実効再生産数と1の大小を根拠とせよ．
+2. 各条件の初期時刻での実効再生産数を求め，<span style="color:red">感染性を持つ人数の初期の増減を2〜3文程度で説明せよ</span>．実効再生産数と1の大小を根拠とせよ．
 
 ````
 
-````{visible-answer} 課題1の解答例
+````{hidden-answer} 課題1の解答例
 
 **1．パラメタと初期値の変更による比較**
 
@@ -799,12 +844,12 @@ $S$ から出る新規感染者は $E$ へ入り， $E$ から $I$ への移動�
 
 ````{warning} 課題2：SEIRモデルへの拡張
 
-1. 本文の`sir_rhs`と`simulate_sir`を参考に，`seir_rhs(t, state, beta, gamma, sigma, N)`と`simulate_seir(beta, gamma, sigma, N, E0, I_initial, R_initial, t_eval)`を用いる．状態を`[S,E,I,R]`へ増やせ．初期の $E$ を0[人]，平均感染性待ち時間を3日として，<span style="color:red">SEIRの関数を定義し数値計算せよ</span>．その他の条件は本文と同じにし，結果を`S_seir,E_seir,I_seir,R_seir`に保存せよ．
+1. 本文の`sir_rhs`と`simulate_sir`を参考に，`seir_rhs(t, state, beta, gamma, sigma, N)`と`simulate_seir(beta, gamma, sigma, N, E0, I_initial, R_initial, t_eval)`を用いる．状態を`[S,E,I,R]`へ増やせ．初期の $E$ を0[人]，平均感染性待ち時間を3日とする．感染伝播率 $\beta=0.3$ （1/日），除去率 $\gamma=0.1$ （1/日），総人数 $N=100000$ [人]，初期人数 $I(0)=100$ [人]， $R(0)=0$ [人]とし，0日から160日まで0.01日間隔で解を取り出せ．これらの条件で<span style="color:red">SEIRの関数を定義し数値計算せよ</span>．結果を`S_seir,E_seir,I_seir,R_seir`に保存せよ．
 2. 本文の`I`と`I_seir`を重ねた<span style="color:red">比較図を出力せよ</span>．
 
 ````
 
-````{visible-answer} 課題2の解答例
+````{hidden-answer} 課題2の解答例
 
 **1．SEIRモデルの実装と計算**
 
@@ -858,7 +903,7 @@ print(f"総人数の最大のずれ: {np.max(np.abs(S_seir + E_seir + I_seir + R
 
 % output:hw2_report
 ```text
-総人数の最大のずれ: 4.37e-11 [人]
+総人数の最大のずれ: 5.82e-11 [人]
 ```
 
 **2．SIRモデルとの比較**
@@ -952,7 +997,7 @@ $$
 
 ````
 
-````{visible-answer} 発展課題1の解答例
+````{hidden-answer} 発展課題1の解答例
 
 **1．増加率の導出**
 
@@ -1045,10 +1090,10 @@ $$
 
 1. 連鎖律とSIRモデルの方程式を用い， $\color{red}\dfrac{d}{dt}H(S(t),I(t))=0$ <span style="color:red">を証明せよ</span>．
 2. $S_0>S_{\mathrm{crit}}$ ， $I_0>0$ とする．保存量と $I(t)$ のピークの条件 $S=S_{\mathrm{crit}}$ を使い，<span style="color:red">感染性を持つ人数の最大値を初期条件と係数で表す式を導け</span>．
-3. 本文の条件で，導いた式による感染性を持つ人数の最大値と1日間隔の出力での最大値を求め，<span style="color:red">両者の比較表を出力せよ</span>．
+3. 本文の条件で，導いた式による感染性を持つ人数の最大値と0.01日間隔の出力での最大値を求め，<span style="color:red">両者の比較表を出力せよ</span>．
 ````
 
-````{visible-answer} 発展課題2の解答例
+````{hidden-answer} 発展課題2の解答例
 
 **1．保存量**
 
@@ -1116,7 +1161,7 @@ $S_0=S_{\mathrm{crit}}$ なら，この式は $I_{\mathrm{peak}}=I_0$ となる�
 ```python
 I_peak_formula = I_initial + S[0] - S_critical - S_critical * np.log(S[0] / S_critical)
 peak_comparison = pd.DataFrame({
-    "求め方": ["保存量からの式", "1日間隔で出力した数値解"],
+    "求め方": ["保存量からの式", "0.01日間隔で出力した数値解"],
     "I(t)の最大値 [人]": [I_peak_formula, I[peak_index]],
 })
 print(peak_comparison.round(3).to_string(index=False))
@@ -1125,11 +1170,70 @@ print(f"人数の差: {I_peak_formula - I[peak_index]:.3f} [人]")
 
 % output:advanced2_calc
 ```text
-         求め方  I(t)の最大値 [人]
-     保存量からの式     30079.607
-1日間隔で出力した数値解     30062.296
-人数の差: 17.311 [人]
+            求め方  I(t)の最大値 [人]
+        保存量からの式     30079.607
+0.01日間隔で出力した数値解     30079.604
+人数の差: 0.003 [人]
 ```
 
-**解説**：式は連続時間での $I(t)$ の最大値を与える．数値解からの値は1日間隔の出力時刻で得た $I(t)$ の最大値なので，出力時刻の間にある真のピークとの差も含む．
+**解説**：式は連続時間での $I(t)$ の最大値を与える．数値解からの値は0.01日間隔の出力時刻で得た $I(t)$ の最大値なので，出力時刻の間にある真のピークとの差も含む．
+````
+
+### 感染流行の周期的な繰り返し
+
+````{note} 発展課題3：流行サイクルを表すモデルの考察・調査
+
+次の設問に答えよ．
+
+1. 複数年にわたって感染流行が周期的に繰り返される現象を考える．講義で扱ったSIRモデルまたはSEIRモデルを出発点とし，周期的な流行を再現するためにはモデルをどのように変更すればよいか，<span style="color:red">考察・調査した内容を説明せよ</span>．追加・変更する仮定と，その変更が流行の繰り返しに結び付く理由を示せ．
+
+自分で考察しても，文献やWeb上の資料を調査してもよい．調査した場合は参照した資料の書誌情報またはURLを添えよ．
+
+````
+
+````{hidden-answer} 発展課題3の解答例
+
+**変更の方針**
+
+基本のSIRモデルでは，感染に伴って感受性者が減少し，除去者は感受性者に戻らない．繰り返す流行を表すため，感受性者が再び増える仕組みと感染伝播率の季節変化を導入する．
+
+**免疫の低下による感受性者の補充**
+
+回復後の免疫が時間の経過とともに失われ，再び感染し得る状態になると仮定する．ここでは除去を回復として扱い， $R(t)$ を免疫を持つ回復者の人数とする．隔離の効果は省略する．区画 $R$ から $S$ への移行を加えたものを**SIRSモデル**と呼ぶ．
+
+$$
+\begin{aligned}
+\dfrac{dS}{dt}&=-\beta\dfrac{SI}{N}+\omega R,\\
+\dfrac{dI}{dt}&=\beta\dfrac{SI}{N}-\gamma I,\\
+\dfrac{dR}{dt}&=\gamma I-\omega R.
+\end{aligned}
+$$
+
+- $\omega>0$ ：免疫を失って感受性者へ戻る移行率（1/日）．この一定率の仮定では平均免疫持続期間は $1/\omega$ 日である．
+- $\omega R$ ：単位時間当たりに感受性者へ戻る人数（人/日）．
+
+流行後に感受性者が再び増えると，感染が再拡大する条件が整う．ただし，**係数一定の基本的なSIRSモデルでは，振動が生じても次第に減衰する**．持続的な周期変動を表すため，本例では次の季節変化も加える．[SIRSモデルの解析例](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1001079)
+
+**感染伝播率の季節変化**
+
+第9回の周期外力と同様に，気象条件や接触行動の季節変化を感染伝播率の時間変化として表す．上の方程式の $\beta$ を，例えば次の $\beta(t)$ へ置き換える．
+
+$$
+\beta(t)=\beta_0\left[1+\varepsilon\cos\left(\frac{2\pi t}{T}\right)\right].
+$$
+
+- $\beta_0>0$ ：感染伝播率の平均値（1/日）．
+- $0\leq\varepsilon<1$ ：平均値に対する変動の振幅．
+- $T>0$ ：感染伝播率が変化する周期（日）．年周期を仮定する場合は $T=365$ とする．
+
+感受性者の補充と感染伝播率の変化により，実効再生産数
+
+$$
+\mathcal{R}_{\mathrm{eff}}(t)=\frac{\beta(t)}{\gamma}\frac{S(t)}{N}
+$$
+
+が1を上回る期間と下回る期間が繰り返される条件では，感染性を持つ人数の増加と減少が反復する．このような季節変化を持つSIRSモデルでは，パラメタの条件に応じて持続的な流行サイクルを再現できる．[周期的な解の解析例](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1001079)
+
+この案を検証する際は，基本のSIRモデル，係数一定のSIRSモデル，季節変化を加えたSIRSモデルを複数年にわたって比較し，**波が減衰するか，持続するか**を確認する．感染性待ち時間も扱う場合は，課題2のSEIRモデルへ区画 $R$ から $S$ への移行と感染伝播率の季節変化を加え，SEIRSモデルへ拡張できる．
+
 ````
