@@ -14,11 +14,11 @@ output = Path(__file__).resolve().parents[1] / "contents/figs/11/state_region.pn
 output.parent.mkdir(parents=True, exist_ok=True)
 
 fig, ax = plt.subplots(figsize=(7, 6))
-main_color = "#32689a"
-accent_color = "#b66a20"
+main_color = "steelblue"
+accent_color = "darkorange"
 
 # Nを軸上の1の位置に置き，総人数によらない模式図にする．
-region = Polygon([(0, 0), (1, 0), (0, 1)], facecolor="#eaf2fb",
+region = Polygon([(0, 0), (1, 0), (0, 1)], facecolor="lightblue",
                  edgecolor=main_color, linewidth=2)
 ax.add_patch(region)
 ax.plot([0, 1], [1, 0], color=accent_color, linewidth=2.5)

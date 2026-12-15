@@ -257,8 +257,8 @@ $$
 flowchart LR
     S["<div><div>感受性者</div><div>$$S(t)$$</div></div>"] -->|"$$\dfrac{\beta SI}{N}$$"| I["<div><div>感染性を持つ人数</div><div>$$I(t)$$</div></div>"]
     I -->|"$$\gamma I$$"| R["<div><div>除去者</div><div>$$R(t)$$</div></div>"]
-    classDef susceptibleRemoved fill:#eaf2fb,stroke:#32689a,color:#172b3a;
-    classDef infectious fill:#fff0de,stroke:#b66a20,color:#4a2b10;
+    classDef susceptibleRemoved fill:lightblue,stroke:steelblue,color:black;
+    classDef infectious fill:bisque,stroke:darkorange,color:black;
     class S,R susceptibleRemoved;
     class I infectious;
 ```
@@ -566,14 +566,14 @@ print(f"その時刻の感受性者数: {S[peak_index]:.1f} [人]")
 ```python
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 axes[0].plot(t_eval, I, label="基本条件")
-axes[0].plot(t_eval[peak_index], I[peak_index], "o", color="tab:orange", label="出力時刻での $I(t)$ の最大値")
+axes[0].plot(t_eval[peak_index], I[peak_index], "o", color="orange", label="出力時刻での $I(t)$ の最大値")
 axes[0].set_xlabel("経過時間 [日]")
 axes[0].set_ylabel("感染性を持つ人数 $I(t)$ [人]")
-axes[1].fill_between([0, N], [N, 0], 0, color="#eaf2fb", label=r"取り得る領域 $S+I\leq N$")
-axes[1].plot([0, N], [N, 0], color="#b66a20", label=r"境界 $S+I=N$")
+axes[1].fill_between([0, N], [N, 0], 0, color="lightblue", label=r"取り得る領域 $S+I\leq N$")
+axes[1].plot([0, N], [N, 0], color="darkorange", label=r"境界 $S+I=N$")
 axes[1].plot(S, I, label="基本条件の軌道")
 axes[1].plot(S[0], I[0], "o", color="black", label="開始点")
-axes[1].plot(S[peak_index], I[peak_index], "o", color="tab:orange", label="出力時刻での $I(t)$ の最大値")
+axes[1].plot(S[peak_index], I[peak_index], "o", color="orange", label="出力時刻での $I(t)$ の最大値")
 axes[1].axvline(S_critical, color="gray", linestyle=":", label=r"$I(t)$ のピークの条件 $S=\gamma N/\beta$")
 axes[1].set_xlabel("感受性者数 $S$ [人]")
 axes[1].set_ylabel("感染性を持つ人数 $I(t)$ [人]")
