@@ -1,5 +1,8 @@
 ---
 downloads:
+  - file: ../data/population_japan_age_groups.csv
+    filename: population_japan_age_groups.csv
+    title: 日本の年齢3区分別人口（CSV）
   - file: ../data/population_japan.csv
     filename: population_japan.csv
     title: population_japan.csv
@@ -12,20 +15,20 @@ downloads:
 
 ### 今回の位置付け
 
-今回は，**追加の実測データをモデルに組み込み，改良前後を定量的に比較する**．第1〜11回の分析手順を整理したうえで，出生数・死亡数の変化もモデル化して人口を予測する例を実施し，最終レポートの進め方へつなげる．
+今回は，**追加の実測データをモデルに組み込み，改良前後を定量的に比較する**．第1〜11回の分析手順を整理したうえで，年齢構成から総人口を予測する例を実施し，最終レポートの進め方へつなげる．
 
 - **分析の振り返り**：人口，ダム，タンク，感染症の例で，何を入力し，何を計算し，何と比較したかを確認する．
-- **新しい内容**：出生数・死亡数の変化を訓練期間から推定し，それらの将来値を使う人口の収支モデルを基本モデルと比較する．
+- **新しい内容**：年齢別人口を追加し，出生・加齢・死亡を表すモデルを基本モデルと比較する．
 - **レポートへの接続**：同じ手順を自分の題材へ適用し，必要なデータ・計算・図表を準備する．
 
 ### 到達目標
 
 - **分析手順**：研究質問・データ・仮定・モデル・推定・検証の対応を説明できる．
 - **コードの再利用**：既習のコードから，自分の題材で変更する箇所を選べる．
-- **追加データによる改良**：出生数・死亡数の将来値を入力する人口モデルを計算し，改良前後のRMSEと残差を比較できる．
+- **追加データによる改良**：年齢別人口の時間変化を計算し，改良前後のRMSEと予測曲線を比較できる．
 - **結果の解釈**：訓練期間だけで決めたモデルによる予測として，改善の範囲と残った誤差を説明できる．
 
-% 105分の目安：準備・分析の全体像10分，既習の人口モデル20分，演習1に10分，出生・死亡を使う改良例35分，演習2に10分，題材選択・執筆・課題説明15分，まとめ・質問5分．
+% 105分の目安：準備・分析の全体像10分，既習の人口モデル20分，演習1に10分，年齢構成を使う改良例35分，演習2に10分，題材選択・執筆・課題説明15分，まとめ・質問5分．
 
 ## 準備
 
@@ -44,6 +47,7 @@ cd ~/applied_programming_ii/12
 ```text
 applied_programming_ii/
 ├── data/
+│   ├── population_japan_age_groups.csv
 │   ├── population_japan.csv
 │   └── population_japan_births_deaths.csv
 └── 12/
@@ -53,7 +57,7 @@ applied_programming_ii/
     └── reports/figures/
 ```
 
-2. ページタイトル右上のダウンロードボタンからCSVを取得し，共通の`data`フォルダに保存せよ．
+2. ページタイトル右上のダウンロードボタンから3つのCSVを取得し，共通の`data`フォルダに保存せよ．
 3. `notebooks`フォルダにPythonのNotebookを新規作成し，`validation.ipynb`として保存せよ．以下のコードはこのNotebookで実行せよ．
 4. `12`フォルダに`README.md`を作成し，次の解答欄を記入せよ．
 
@@ -68,10 +72,9 @@ applied_programming_ii/
 1. （Notebookに比較表を出力）
 2. （Notebookに比較図を出力）
 
-## 演習2：補正項の有無の比較
+## 演習2：初期の年齢構成と人口増減
 
-1. （Notebookに比較表を出力）
-2. 補正項を加える理由：
+1. 初期の総人口の変化率の差（万人/年）：
 
 ## 課題：自分の題材のデータ確認
 
@@ -92,6 +95,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.optimize import least_squares
+from scipy.integrate import solve_ivp
 
 plt.rcParams["font.family"] = "Hiragino Sans"
 PROJECT_DIR = Path.home() / "applied_programming_ii" / "12"
@@ -379,370 +383,135 @@ plt.show()
 
 ````
 
-## 追加データによるモデルの改良
+## 追加データによるモデルの改良：年齢構成と人口予測
 
-### 改良方針と追加データ
+**総人口が同じでも，年齢構成が異なれば出生数と死亡数は変わる．** 2000年から2010年にかけて，日本の総人口は約1%増えたが，15〜64歳人口は減り，65歳以上人口は約34%増えた．この違いを人口の増減に反映させる．[総務省統計局「人口推計」結果の概要，表4](https://www.stat.go.jp/data/jinsui/2024np/pdf/2024gaiyou.pdf#page=5)
 
-一定の正の増加率を仮定したモデルでは，人口減少への転換を表せない．**人口の変化を出生・死亡・移動などの収支に分け，出生数・死亡数の実測データからそれぞれの変化を推定し，将来値を人口モデルの外部入力にする**．
+### 年齢3区分の収支
 
-使うのは総務省統計局[人口推計2024年の結果の概要](https://www.stat.go.jp/data/jinsui/2024np/pdf/2024gaiyou.pdf)の第2表から作成した`population_japan_births_deaths.csv`である．出典・加工方法は[授業用データ一覧](../data/README.md#population-births-deaths-data)に示す．
+2000年10月1日からの経過年数を $t$ とする．15歳未満，15〜64歳，65歳以上の人口（万人）を順に $C(t), A(t), E(t)$ とし，出生を $bA$ ，死亡を $dE$ で近似する．加齢によって次の区分に移る人数を各区分の人口に比例させると，次の連立微分方程式を得る．
 
-| 列 | 内容 | 単位・時点 |
-| --- | --- | --- |
-| `year` | 集計期間の終了年 | 例えば2001は2000年10月〜2001年9月 |
-| `births_thousand` | その期間の出生児数 | 千人 |
-| `deaths_thousand` | その期間の死亡者数 | 千人 |
+$$
+\frac{dC}{dt}=bA-uC,\qquad
+\frac{dA}{dt}=uC-vA,\qquad
+\frac{dE}{dt}=vA-dE.
+$$
 
-追加データは外国人を含む総人口に対応し，人口データの10月1日から次の10月1日までの変化と期間をそろえられる．CSVには2001〜2020年の20区間を収録した．**比較対象の人口は2000〜2020年にそろえ，基本モデルもこの期間で推定し直す**．開始年は追加データの利用可能期間に合わせたものであり，2000年に人口の変化の仕組みが切り替わったという仮定は置かない．この比較で検証するのは，2000年以降のデータからその後を予測する性能である．
+$b,d$ は出生・死亡の年間人数を各区分の人口から換算する係数， $u,v$ は次の年齢区分への移行率である（いずれも1/年）．3式を足すと加齢の項が相殺され，総人口 $N=C+A+E$ の変化率は $bA-dE$ になる．15〜64歳の男女計を出生に関わる人口の代理に使い，死亡を65歳以上の区分にまとめ，国際人口移動は省略する．このため4係数は各年齢の出生率・死亡率・移行率を集約した近似値である．
 
-追加データを読み込み，先頭・末尾・欠損値を確認する．
+### 観測データからの係数の推定
 
-% cell:vital_read
+追加CSVから3回の国勢調査の年齢別人口と，その間の10年間の出生・死亡の合計を読み取る．単位はすべて万人にそろえる．
+
+% cell:age_data
 ```python
+age = pd.read_csv(DATA_DIR / "population_japan_age_groups.csv")
+groups = age[["age_0_14_thousand", "age_15_64_thousand", "age_65_plus_thousand"]].to_numpy() / 10
+initial = groups[0]  # 2000年の C, A, E
 vital = pd.read_csv(DATA_DIR / "population_japan_births_deaths.csv")
-print(vital.head(2).to_string(index=False))
-print(vital.tail(2).to_string(index=False))
-print("欠損値の総数:", vital.isna().sum().sum())
+train_vital = vital.loc[vital["year"].between(2001, 2010)]  # 2000年10月〜2010年9月
+births = train_vital["births_thousand"].sum() / 10
+deaths = train_vital["deaths_thousand"].sum() / 10
 ```
 
-% output:vital_read
-```text
- year  births_thousand  deaths_thousand
- 2001             1185              966
- 2002             1176              981
- year  births_thousand  deaths_thousand
- 2019              895             1380
- 2020              871             1372
-欠損値の総数: 0
-```
+出生数は $bA$ を10年間積分した値なので， $b$ は出生数を同じ期間の $A$ の積分で割って求める．$d$ も同様に求まる．加齢による移行人数は区画の収支から逆算する．例えば $C$ から出た人数は「初期の $C$ ＋出生数－最後の $C$ 」である．
 
-人口の対象期間を選び直し，出生・死亡の人数を万人へ換算する．各区間の長さは1年なので，年間人数の数値をその区間の平均の変化率として使う．
+区分ごとの人口を観測年の間で直線補間し，5年ごとの台形の面積を足して人口の時間積分（万人・年）を求める．
 
-% cell:common_data
+% cell:age_rates
 ```python
-population_common = population.loc[(population["year"] >= 2000) & (population["year"] <= 2020)]
-years_common = population_common["year"].values
-t_common = (years_common - 2000).astype(float)
-y_common = population_common["total_population_thousand"].values / 10
-N0_common = y_common[0]
-birth_rate = vital["births_thousand"].values / 10
-death_rate = vital["deaths_thousand"].values / 10
-print("人口の期間:", years_common[0], "〜", years_common[-1])
-print("区間の終了年が一致:", np.array_equal(vital["year"].values, years_common[1:]))
+first, middle, last = groups  # 2000年，2005年，2010年
+area_C, area_A, area_E = 5 * (first + middle) / 2 + 5 * (middle + last) / 2
+b = births / area_A
+d = deaths / area_E
+u = (first[0] + births - last[0]) / area_C
+v = (last[2] - first[2] + deaths) / area_A
+print(f"係数 [1/年]：b = {b:.4f}, d = {d:.4f}, u = {u:.4f}, v = {v:.4f}")
 ```
 
-- **コードの補足**：`np.array_equal`は二つの配列の形と各要素が一致するかを返す．出生・死亡の最初の行は，初期人口の翌年までの区間に対応する．
-
-% output:common_data
+% output:age_rates
 ```text
-人口の期間: 2000 〜 2020
-区間の終了年が一致: True
+係数 [1/年]：b = 0.0133, d = 0.0417, u = 0.0729, v = 0.0216
 ```
 
-出生と死亡の変化を重ねて，人口が増加する要因と減少する要因の大きさを確認する．
+### 年齢別人口の予測と検証
 
-% cell:vital_plot
+3区分とも2000年の観測値から計算を続ける．2011年以降も同じ係数を使い，将来の出生数・死亡数は各時刻の $A,E$ から求める．
+
+% cell:age_predict
 ```python
-fig, ax = plt.subplots(figsize=(9, 4))
-ax.plot(vital["year"], birth_rate, marker="o", label="出生")
-ax.plot(vital["year"], death_rate, marker="o", label="死亡")
-ax.set_title("人口の収支に使う追加データ")
-ax.set_xlabel("集計終了年（前年10月〜当年9月）")
-ax.set_ylabel("出生・死亡の年間平均 [万人/年]")
-ax.set_xticks([2001, 2005, 2010, 2015, 2020])
-ax.grid(True)
+def age_rhs(t, state):
+    C, A, E = state
+    return [b * A - u * C, u * C - v * A, v * A - d * E]
+
+common = population.loc[population["year"].between(2000, 2020)]
+years_age = common["year"].to_numpy()
+t_age = years_age - 2000
+observed = common["total_population_thousand"].to_numpy() / 10
+sol = solve_ivp(age_rhs, (0, 20), initial, t_eval=t_age, rtol=1e-8, atol=1e-7)
+N_age = sol.y.sum(axis=0)  # 各年の3区分の合計
+```
+
+基本モデルも同じ2000年の初期人口から計算し，2000〜2010年の総人口だけで増加率を推定し直す．両モデルの総人口を同じ観測年で比較する．
+
+% cell:age_report
+```python
+train = years_age <= 2010
+valid = years_age > 2010
+base = least_squares(residuals_exponential, [0.01],
+                     args=(t_age, observed, initial.sum(), train), bounds=([0.0], [0.2]))
+N_base = predict_exponential(base.x, t_age, initial.sum())
+for label, values in [("指数成長", N_base), ("年齢3区分", N_age)]:
+    print(f"{label}：訓練期間のRMSE {rmse(values[train], observed[train]):.1f} 万人，"
+          f"検証期間のRMSE {rmse(values[valid], observed[valid]):.1f} 万人")
+```
+
+% output:age_report
+```text
+指数成長：訓練期間のRMSE 21.4 万人，検証期間のRMSE 229.5 万人
+年齢3区分：訓練期間のRMSE 46.5 万人，検証期間のRMSE 119.7 万人
+```
+
+観測人口に両モデルを重ね，検証期間の増減の向きと誤差を読む．
+
+% cell:age_plot
+```python
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(years_age, observed, "ko", markersize=4, label="観測人口")
+ax.plot(years_age, N_base, label="指数成長")
+ax.plot(years_age, N_age, label="年齢3区分")
+ax.axvspan(2011, 2020, color="gray", alpha=0.15, label="検証期間")
+ax.set(title="年齢構成を使った総人口の予測", xlabel="年", ylabel="総人口 [万人]",
+       xticks=[2000, 2005, 2010, 2015, 2020])
 ax.legend()
 fig.tight_layout()
-fig.savefig(FIGURE_DIR / "births_deaths.png", dpi=150)
+fig.savefig(FIGURE_DIR / "age_structure_forecast.png", dpi=150)
 plt.show()
 ```
 
-![人口モデルへの追加データとして使う出生数と死亡者数](figs/12/births_deaths.png)
+![指数成長モデルは増加を続け，年齢3区分モデルは人口減少に転じる．検証期間後半では減少幅を過大に予測している．](figs/12/age_structure_forecast.png)
 
-### 出生・死亡を入力にする収支モデル
+年齢3区分モデルは人口減少への転換を表し，検証期間のRMSEを小さくした．ただし2020年には減少幅を過大に予測している．区分内の年齢構成や係数が時間とともに変わる可能性は，この近似に残る課題である．
 
-第6回の貯水量と同様に，人口の変化を増加・減少の収支として表す．出生と死亡をそれぞれ正・負の項にし，それ以外の寄与を一定の補正項にまとめる．
+````{note} 演習2：初期の年齢構成と人口増減
 
-$$
-\dfrac{dN}{dt}=B(t)-D(t)+m,\qquad N(0)=N_{0,\mathrm{common}}.
-$$
-
-- $t$ ：2000年10月1日からの経過年数（年）．
-- $N(t),N_{0,\mathrm{common}}$ ：人口と2000年10月1日の初期人口（万人）．初期人口は観測値に固定する．
-- $B(t),D(t)$ ：出生による増加と死亡による減少の大きさ（万人/年）．訓練期間の追加データからモデル化した値を与え，各1年区間で一定とする．区間ごとの解を連続につなぐ．
-- $m$ ：出生・死亡以外の寄与をまとめた一定の補正項（万人/年）．訓練期間の人口から推定する．正負の両方を許す．
-
-出生・死亡以外には，次の寄与がある．
-
-- **社会増減**：入国者数から出国者数を引いた人数．
-- **補間補正**：国勢調査間の人口推計と次の国勢調査人口との差を，各年に配分して調整すること．
-
-このため，**推定した $m$ は移動だけでなく，人口推計の補正なども含めた寄与**として解釈する．
-
-各区間内で右辺が一定なので，1年間の変化率を積分して翌年の人口を求められる． $t_i=i$ を各年10月1日の時刻， $B_i,D_i$ を区間 $[t_{i-1},t_i)$ の入力とすると，
-
-$$
-N(t_i)=N(t_{i-1})+(B_i-D_i+m)(t_i-t_{i-1}).
-$$
-
-ここで $i=1,\ldots,20$ は1年間の区間の番号である．この年間変化を初期人口に順に足し合わせる関数を用意する．後で求める出生・死亡のモデルの値を，この関数の入力に渡す．
-
-% cell:balance_model
-```python
-def predict_balance(theta, t, birth_rate, death_rate, N0):
-    m = theta[0]
-    annual_change = (birth_rate - death_rate + m) * np.diff(t)
-    return np.concatenate(([N0], N0 + np.cumsum(annual_change)))
-```
-
-````{dropdown} コードの補足：年間の変化の積み上げ
-
-- `np.diff(t)`：隣り合う時刻の差を求める．今回はすべて1年である．
-- `np.cumsum(annual_change)`：年間変化を，最初の区間から順に累積した配列を作る．
-- `np.concatenate`：初期人口1点と，累積変化を加えた20点を結合する．入力の20区間に対し，人口は初期値を含む21時点で求まる．
-
-````
-
-### 出生・死亡の将来値の推定
-
-**2010年までのデータで係数を決め，2011年以降の出生・死亡も予測する**．検証期間の人口・出生数・死亡数は，予測結果との比較に使う．訓練期間より後への外挿を，過去のデータで検証する構成である．統計は取得時点の改訂値を使い，観測年に基づいて期間を分ける．
-
-第3回の指数関数と対数線形の最小二乗法を再利用する．出生・死亡の年間平均の変化率を，それぞれ次の指数関数で近似する．
-
-$$
-\widehat B_i=B_*e^{q_B u_i},\qquad
-\widehat D_i=D_*e^{q_D u_i},\qquad u_i=t_{i-1}.
-$$
-
-- $u_i$ ：各1年区間の開始時刻（2000年10月1日からの経過年数）．
-- $\widehat B_i,\widehat D_i$ ：各区間の出生・死亡についてモデルで求める入力（万人/年）．
-- $B_*,D_*>0$ ：最初の区間の入力の大きさ（万人/年）．推定する．
-- $q_B,q_D$ ：入力の変化の係数（1/年）．推定する．負なら減少，正なら増加を表す．
-
-対数を取れば，例えば $\log\widehat B_i=\log B_*+q_Bu_i$ という一次式になる．**2001〜2010年の行だけ**を使い，傾きと切片を求める．期間は人口モデルの訓練期間と対応させる．
-
-出生・死亡の対数に直線を当てはめ，推定した係数から全20区間の入力を計算する．
-
-% cell:input_fit
-```python
-train_end_common = 2010
-train_common = years_common <= train_end_common
-valid_common = years_common > train_end_common
-input_time = t_common[:-1]
-input_train = vital["year"].values <= train_end_common
-q_birth, a_birth = np.polyfit(input_time[input_train], np.log(birth_rate[input_train]), 1)
-q_death, a_death = np.polyfit(input_time[input_train], np.log(death_rate[input_train]), 1)
-birth_model = np.exp(a_birth + q_birth * input_time)
-death_model = np.exp(a_death + q_death * input_time)
-print(f"出生：B_* = {np.exp(a_birth):.2f} 万人/年，q_B = {q_birth:.4f} 1/年")
-print(f"死亡：D_* = {np.exp(a_death):.2f} 万人/年，q_D = {q_death:.4f} 1/年")
-```
-
-- **コードの補足**：第3回の`np.polyfit(..., 1)`と同じく，対数を取った値に一次式を当てはめる．`input_train`で選んだ期間の値だけが係数の推定に使われる．
-
-% output:input_fit
-```text
-出生：B_* = 116.62 万人/年，q_B = -0.0094 1/年
-死亡：D_* = 96.80 万人/年，q_D = 0.0226 1/年
-```
-
-実測値とモデルの入力を重ね，訓練期間の当てはまりと検証期間への外挿を確認する．同じ量の実測値と計算値は同じ色で示す．
-
-% cell:input_plot
-```python
-fig, ax = plt.subplots(figsize=(9, 4))
-ax.plot(vital["year"], birth_rate, marker="o", linestyle="none", color="tab:blue", label="出生の実測値")
-ax.plot(vital["year"], birth_model, color="tab:blue", label="出生のモデル")
-ax.plot(vital["year"], death_rate, marker="o", linestyle="none", color="tab:orange", label="死亡の実測値")
-ax.plot(vital["year"], death_model, color="tab:orange", label="死亡のモデル")
-ax.axvspan(train_end_common, years_common[-1], color="gray", alpha=0.12, label="検証期間")
-ax.set_title("訓練期間から推定した出生・死亡の将来値")
-ax.set_xlabel("集計終了年（前年10月〜当年9月）")
-ax.set_ylabel("出生・死亡の年間平均 [万人/年]")
-ax.set_xticks([2001, 2005, 2010, 2015, 2020])
-ax.grid(True)
-ax.legend()
-fig.tight_layout()
-fig.savefig(FIGURE_DIR / "births_deaths_forecast.png", dpi=150)
-plt.show()
-```
-
-![訓練期間だけで推定した出生・死亡のモデルと検証期間の実測値](figs/12/births_deaths_forecast.png)
-
-### 共通期間での再推定
-
-基本モデルは既習の指数成長モデルとする．両モデルの条件を次のようにそろえる．
-
-| 条件 | 両モデルで共通の設定 |
-| --- | --- |
-| 初期条件 | 2000年10月1日の観測人口 |
-| 訓練期間 | 2000〜2010年の人口11点 |
-| 検証期間 | 2011〜2020年の人口10点 |
-| 評価対象 | 同じ年の総人口，単位は万人 |
-| 計算 | 2000年から続け，検証期間の人口で初期値を再設定しない |
-| 使用するデータ | 人口・出生・死亡とも2010年までで係数を推定し，2011年以降の実測値は評価に使う |
-
-改良モデルの残差関数も，計算した人口から観測人口を引き，訓練期間だけを取り出す形にする．
-
-% cell:balance_residuals
-```python
-def residuals_balance(theta, t_obs, y_obs, N0, train_mask, birth_rate, death_rate):
-    N_model = predict_balance(theta, t_obs, birth_rate, death_rate, N0)
-    return (N_model - y_obs)[train_mask]
-```
-
-出生・死亡の推定値を入力にし，基本モデルの $r$ と改良モデルの $m$ を，それぞれ訓練期間の人口の残差から推定する．入力の係数も含め，ここで決めた値を検証期間には変更しない．出生・死亡のモデル化にも誤差があるので，推定した $m$ にはその誤差を補う寄与も含まれる．
-
-% cell:balance_fit
-```python
-result_base = least_squares(residuals_exponential, [0.01],
-                            args=(t_common, y_common, N0_common, train_common),
-                            bounds=([0.0], [0.2]))
-result_balance = least_squares(residuals_balance, [0.0],
-                               args=(t_common, y_common, N0_common, train_common,
-                                     birth_model, death_model))
-theta_base = result_base.x
-theta_balance = result_balance.x
-print(f"基本モデルの r: {theta_base[0]:.6f} 1/年")
-print(f"収支モデルの m: {theta_balance[0]:.2f} 万人/年")
-```
-
-- **コードの補足**：出生・死亡も訓練期間から推定したモデルの値を渡す．検証期間の実測値を変えても，推定係数と予測人口は変わらない．
-
-% output:balance_fit
-```text
-基本モデルの r: 0.001132 1/年
-収支モデルの m: 6.29 万人/年
-```
-
-### 改良前後のRMSEと残差
-
-推定した係数を固定して，全期間の人口を計算する．
-
-% cell:balance_predict
-```python
-N_base = predict_exponential(theta_base, t_common, N0_common)
-N_balance = predict_balance(theta_balance, t_common, birth_model, death_model, N0_common)
-```
-
-本文の`rmse`関数を使い，両モデルを同じ期間で評価する．改善量は，検証期間の基本モデルのRMSEから改良モデルのRMSEを引いて求める．
-
-% cell:balance_report
-```python
-comparison = pd.DataFrame({
-    "モデル": ["指数成長", "出生・死亡も予測する収支モデル"],
-    "訓練期間のRMSE": [rmse(N_base[train_common], y_common[train_common]),
-                       rmse(N_balance[train_common], y_common[train_common])],
-    "検証期間のRMSE": [rmse(N_base[valid_common], y_common[valid_common]),
-                       rmse(N_balance[valid_common], y_common[valid_common])],
-})
-improvement = comparison.loc[0, "検証期間のRMSE"] - comparison.loc[1, "検証期間のRMSE"]
-print("RMSEの単位：万人")
-print(comparison.round(1).to_string(index=False))
-print(f"検証期間のRMSEの改善量: {improvement:.1f} 万人")
-print(f"2020年：観測 {y_common[-1]:.1f}，基本 {N_base[-1]:.1f}，改良 {N_balance[-1]:.1f} 万人")
-print(f"2020年の絶対誤差：基本 {abs(N_base[-1] - y_common[-1]):.1f}，改良 {abs(N_balance[-1] - y_common[-1]):.1f} 万人")
-```
-
-% output:balance_report
-```text
-RMSEの単位：万人
-            モデル  訓練期間のRMSE  検証期間のRMSE
-           指数成長       21.4      229.5
-出生・死亡も予測する収支モデル        7.2       43.1
-検証期間のRMSEの改善量: 186.4 万人
-2020年：観測 12614.6，基本 12983.2，改良 12532.8 万人
-2020年の絶対誤差：基本 368.6，改良 81.8 万人
-```
-
-人口と残差を上下に並べ，人口減少の再現と，残っている誤差の傾向を確認する．
-
-% cell:balance_plot
-```python
-fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
-axes[0].plot(years_common, y_common, marker="o", linestyle="none", color="black", label="観測人口")
-axes[0].plot(years_common, N_base, color="tab:blue", label="指数成長")
-axes[0].plot(years_common, N_balance, color="tab:orange", label="出生・死亡も予測する収支モデル")
-axes[0].set_title("追加データによる人口モデルの改良")
-axes[0].set_ylabel("人口 [万人]")
-axes[1].plot(years_common, N_base - y_common, color="tab:blue", label="指数成長")
-axes[1].plot(years_common, N_balance - y_common, color="tab:orange", label="出生・死亡も予測する収支モデル")
-axes[1].axhline(0, color="black", linewidth=0.8)
-axes[1].set_xlabel("年")
-axes[1].set_ylabel("残差 [万人]")
-axes[1].set_xticks([2000, 2005, 2010, 2015, 2020])
-for ax in axes:
-    ax.axvspan(train_end_common, years_common[-1], color="gray", alpha=0.12, label="検証期間")
-    ax.grid(True)
-    ax.legend()
-fig.tight_layout()
-fig.savefig(FIGURE_DIR / "population_improvement.png", dpi=150)
-plt.show()
-```
-
-![出生と死亡の予測値を入力した人口モデルと基本モデルの人口・残差の比較](figs/12/population_improvement.png)
-
-- **改善した点**：出生・死亡の変化を入力することで人口減少を表せるようになり，検証期間のRMSEは229.5万人から43.1万人へ小さくなった．2020年の絶対誤差も368.6万人から81.8万人へ小さくなった．
-- **残った課題**：後半には人口を過小に予測している．出生・死亡の入力の予測誤差と，移動などの寄与を一定の $m$ とした仮定の両方が，誤差の要因となる．
-- **評価した範囲**：2010年までの人口・出生・死亡から，2011〜2020年の人口を予測する性能である．出生・死亡の傾向と補正項が今後も続くという仮定に基づく予測であり，年齢構成や社会状況の変化に応じて精度は変わる．
-
-人口推計自体の作成にも出生・死亡の統計が使われるため，入力と評価対象は資料の作成過程で関係している．**今回の改善は，訓練期間から推定した人口収支の変化を予測に反映した効果**として解釈する．検証期間の実測値はどの係数の推定にも使っていない．
-
-### 自分の題材での比較条件
-
-追加データで期間が短くなる場合は，今回のように**基本モデルも共通期間で推定し直す**．両モデルの観測量・単位・初期条件・評価時点をそろえ，追加データを何の入力や係数に使ったかを明示する．追加データの候補は[補助教材B](B_related_models.md)でも確認できる．
-
-検証結果を見ながらモデルを繰り返し選び直した場合は，その期間も選択に使ったことになる．選択に使っていない期間を確保して最終比較を行う．詳しい条件は[第13回](13_report.md#report-analysis-conditions)を参照する．
-
-````{note} 演習2：補正項の有無の比較
-
-次の設問に答えよ．期間・出生と死亡の予測値・初期人口は本文と同じにする．
-
-1. 収支モデルの補正項を $m=0$ とした人口を計算し，本文で推定した $m$ を使う場合と比べよ．本文のRMSEの計算を組み合わせ，<span style="color:red">補正なし・補正ありの訓練期間と検証期間のRMSEをNotebookに比較表として出力せよ</span>．
-2. 人口が出生・死亡以外の要因でも変化することを踏まえ，<span style="color:red">補正項を加える理由を2文程度でREADMEに記せ</span>．
+1. 2000年の総人口を保ったまま，15〜64歳を100万人減らし，65歳以上を100万人増やすと仮定する．係数を本文と同じにして，<span style="color:red">初期時刻の総人口の変化率がいくら変わるかを求めよ</span>．
 
 ````
 
 ````{visible-answer} 演習2の解答例
 
-**1．補正の有無による比較表**
+総人口の変化率は $bA-dE$ なので，変更後から変更前を引くと $-100(b+d)$ になる．出生による増加が小さくなり，死亡による減少が大きくなる．本文で推定した係数を代入する．
 
-本文の`predict_balance`に渡す係数を0に変え，補正なしの人口を計算する．
-
-% cell:ex2_predict
-```{code-block} python
-:emphasize-lines: 1
-:class: code-focus
-
-N_uncorrected = predict_balance([0.0], t_common, birth_model, death_model, N0_common)
-```
-
-本文と同じRMSEの計算を，補正なし・補正ありの人口に適用する．
-
-% cell:ex2_report
+% cell:age_ex2
 ```python
-comparison = pd.DataFrame({
-    "モデル": ["補正なし", "訓練期間で補正"],
-    "訓練期間のRMSE": [rmse(N_uncorrected[train_common], y_common[train_common]),
-                       rmse(N_balance[train_common], y_common[train_common])],
-    "検証期間のRMSE": [rmse(N_uncorrected[valid_common], y_common[valid_common]),
-                       rmse(N_balance[valid_common], y_common[valid_common])],
-})
-print("RMSEの単位：万人")
-print(comparison.round(1).to_string(index=False))
+print(f"初期の変化率の差：{-100 * (b + d):.1f} 万人/年")
 ```
 
-% output:ex2_report
+% output:age_ex2
 ```text
-RMSEの単位：万人
-    モデル  訓練期間のRMSE  検証期間のRMSE
-   補正なし       37.9      129.9
-訓練期間で補正        7.2       43.1
+初期の変化率の差：-5.5 万人/年
 ```
-
-**2．補正項を加える理由**
-
-出生と死亡を積み上げただけでは，人口移動や人口推計の補間補正による変化が残る．訓練期間で一定の補正項を推定すると，それらの寄与を平均的に補える．
 
 ````
 
@@ -765,7 +534,7 @@ RMSEの単位：万人
 | モデルの計算 | 微分方程式，固定条件，初期状態，観測量への換算 | [第6回](6_reservoir_balance.md)〜[第11回](11_sir_model.md) |
 | パラメタ推定 | 推定する係数，残差，探索の開始値・範囲，訓練期間 | [第7回](7_parameter_estimation.md) |
 | 検証 | 係数を固定した計算，評価期間，RMSEの単位 | 本講義の通し例 |
-| 改良 | 追加データの読み込みと時刻の対応，変更した式や入力 | 本講義の出生・死亡の例，[補助教材C](C_report_workflow.md) |
+| 改良 | 追加データの読み込みと時刻の対応，変更した式や入力 | 本講義の年齢3区分の例，[補助教材C](C_report_workflow.md) |
 
 通し例では解析解から人口を計算した．解析解を使えないモデルでは，第7〜11回と同様に`solve_ivp`で状態を計算し，観測量へ対応させて残差を作る．**列名だけでなく，仮定・式・初期条件・観測量との対応も変更する**．
 
@@ -814,7 +583,7 @@ Notebookのカーネルを再起動し，上から順に実行して，同じ図
 ## まとめ
 
 - **分析の流れ**：問いとデータを定め，仮定を式にし，訓練期間で推定して未使用期間で検証する．
-- **追加データによる改良**：出生数・死亡数の変化も訓練期間から推定し，それらの将来値を使って人口を予測する．基本モデルも共通期間で推定し直し，RMSE・残差を比較する．
+- **追加データによる改良**：年齢別人口と出生・死亡の観測から区分間の移行と増減を推定し，3区分の合計で総人口を予測する．基本モデルも共通期間で推定し直し，RMSEを比較する．
 - **レポートの作成**：出典・仮定・式・コード・図表・考察を対応させ，第三者が再実行できる形にまとめる．
 
 ## 課題
@@ -865,7 +634,7 @@ plt.show()
 - **出典・観測量**：総務省統計局「人口推計」の長期時系列から作成された授業用CSVを使う．出典と加工の記録は[授業用データ一覧](../data/README.md)で確認する．自分で取得したデータでは，提供機関・資料名・URL・取得日・加工手順を記す．
 - **単位・対象・期間**：日本の総人口を万人で扱い，1920〜2020年の各年10月1日の値を使う．ただし，1945〜1971年は沖縄県を含まないなどの収録範囲も確認する．
 - **推定と検証の候補**：追加データとそろう2000〜2020年を使い，2000〜2010年を訓練期間，2011〜2020年を検証期間とする．初期人口は2000年の値に固定する．
-- **追加データと使い方**：総務省統計局「人口推計2024年の結果の概要」第2表の出生児数・死亡者数を，人口の収支式の入力に使う．本文で取得したCSVは前年10月〜当年9月の集計なので，総人口の観測基準日と対応する．出生・死亡の変化も訓練期間から推定し，その将来値を人口モデルへ入力して検証する．
+- **追加データと使い方**：総務省統計局「人口推計」結果の概要の表2・表4から出生児数・死亡者数と年齢3区分別人口を取得し，2000〜2010年の収支から係数を求める．
 
 この例はデータ確認と分析方針の書き方を示している．最終レポートでは，追加データの取得・モデルへの組み込み・再推定・検証まで進める．題材とデータに関する実施条件は[第13回](13_report.md)に従う．
 
