@@ -29,7 +29,7 @@ project:
     - file: contents/9_periodic_forcing.md
     - file: contents/10_lotka_volterra.md
     - file: contents/11_sir_model.md
-    - file: contents/12_project.md
+    # - file: contents/12_project.md
     # - file: contents/13_report.md
     - file: contents/A_data_preprocessing.md
       # title: 補助教材A：データの取得と前処理
