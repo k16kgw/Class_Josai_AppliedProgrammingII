@@ -1,5 +1,8 @@
 ---
 downloads:
+  - file: population_japan_births_deaths.csv
+    filename: population_japan_births_deaths.csv
+    title: 日本の出生数・死亡数（CSV）
   - file: precipitation_chichibu_daily.csv
     filename: precipitation_chichibu_daily.csv
     title: 秩父の日降水量（CSV）
@@ -16,13 +19,14 @@ downloads:
 
 元データの取得方法，授業用CSVに施した処理，別のデータにも適用できる前処理の考え方は，[補助教材A データの取得と前処理](../contents/A_data_preprocessing.md)を参照すること．
 
-取得日：2026年9月21日．ただし，`iodine131_fukushima_tapwater_2011.csv`は2026年10月10日．
+取得日：2026年9月21日．ただし，`iodine131_fukushima_tapwater_2011.csv`は2026年10月10日，`population_japan_births_deaths.csv`は2026年12月15日．
 
 秩父の日降水量は，ページタイトル右上のダウンロードボタン（下向き矢印）を開き，`precipitation_chichibu_daily.csv`として保存する．
 
 | ファイル | 内容 | 出典 | 利用条件 |
 |---|---|---|---|
 | {download}`population_japan.csv` | 日本の総人口（各年10月1日現在，1920〜2020年，年次） | 総務省統計局「人口推計」長期時系列データ（e-Stat）第1表「男女別人口 - 総人口」．「我が国の推計人口（大正9年〜平成12年）」および「長期時系列データ（平成12年〜令和2年）」を結合 | 政府標準利用規約（第2.0版）．CC BY 4.0互換．出典を明記して加工したことを記載 |
+| `population_japan_births_deaths.csv`（タイトル右上のダウンロードボタン） | 総人口に対応する出生児数・死亡者数（2001〜2020年，前年10月〜当年9月） | 総務省統計局「人口推計2024年の結果の概要」第2表「総人口の推移」 | [統計局の利用条件](https://www.stat.go.jp/info/riyou.html)（PDL1.0）に従い，出典と加工した旨を明記 |
 | {download}`iodine131_fukushima_tapwater_2011.csv` | 福島市の原子力センター福島支所で採取した水道水のヨウ素131濃度（2011年3月21日〜4月3日，日次） | 厚生労働省「水道水中の放射性物質に関する検査の実施状況」（2011年4月4日公表）．原資料と抽出条件は下記参照 | [公共データ利用規約（PDL1.0）](https://www.mhlw.go.jp/chosakuken/index.html)．出典と加工した旨を明記 |
 | [`dam_urayama_daily.csv`](dam_urayama_daily.csv) | 浦山ダム（埼玉県，荒川水系浦山川）の日平均貯水位・流入量・放流量（2015〜2023年，日次） | 国土交通省 ダム諸量データベース（国土技術政策総合研究所）「貯水位、流入量及び放流量に関する年表」 | 政府標準利用規約（第2.0版）準拠．CC BY 4.0互換 |
 | `precipitation_chichibu_daily.csv`（タイトル右上のダウンロードボタン） | 秩父（気象官署）の日降水量（2019〜2023年，日次） | 気象庁「過去の気象データ検索」（地点：秩父，prec_no=43，block_no=47641）日ごとの値 | 公共データ利用規約（PDL1.0）．出典を明記して加工したことを記載 |
@@ -44,6 +48,22 @@ downloads:
 1945〜1971年は沖縄県を含まない．
 
 `note`の英語ラベルは，原資料の注記を整理するために授業用CSVへ付けたものである．[補助教材Aの確認手順](../contents/A_data_preprocessing.md#population-note-labels)では，`census`に対応する年・数値・原表の注記を照合する方法を示す．
+
+(population-births-deaths-data)=
+### `population_japan_births_deaths.csv`
+
+| 列 | 意味 | 単位 |
+| --- | --- | --- |
+| `year` | 集計期間の終了年．2001は2000年10月〜2001年9月 | 年 |
+| `births_thousand` | 上記期間の出生児数 | 千人 |
+| `deaths_thousand` | 上記期間の死亡者数 | 千人 |
+
+- **原資料**：総務省統計局[人口推計2024年の結果の概要](https://www.stat.go.jp/data/jinsui/2024np/pdf/2024gaiyou.pdf)の印刷ページ2，第2表「総人口の推移（2000年〜2024年）」．[公表ページ](https://www.stat.go.jp/data/jinsui/2024np/index.htm)から確認できる．
+- **対象・期間**：外国人を含む日本の総人口に対応する出生児数・死亡者数．2001〜2020年の20行を選び，2000年10月1日〜2020年10月1日の人口変化と対応させる．暦年の1〜12月集計とは区間が異なる．
+- **加工方法**：第2表の年・出生児数・死亡者数のみを抽出し，列名を変更した．原表で千人単位に丸められた数値をそのまま保存し，欠損の補間や平滑化は行っていない．原表の総人口も既存の`population_japan.csv`と照合した．
+- **再取得**：`tools/prepare_population_births_deaths.py`で同じPDFから抽出できる．PDFの文字抽出には`pdftotext`（Poppler）を使う．2026年12月15日取得．総務省統計局の上記資料を基に担当教員が作成した授業用CSVである．
+- **人口増減との関係**：2020年までの純増減には，国勢調査間の差を配分する補間補正数が含まれる．出生数から死亡者数を引いた値に社会増減を足しても，人口の前年差とは一致しない．千人単位への丸めもあるため，出生・死亡だけから総人口を完全に復元できるとは仮定しない．
+- **評価上の注意**：人口推計の作成にも出生・死亡の統計が使われている．第12回では訓練期間の出生・死亡から入力の変化をモデル化し，その将来値を人口モデルへ与える．検証期間の人口・出生・死亡は予測との比較に使う．
 
 ### `iodine131_fukushima_tapwater_2011.csv`
 
