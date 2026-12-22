@@ -552,7 +552,7 @@ plt.show()
 
 ````
 
-````{visible-answer} 演習1の解答例
+````{hidden-answer} 演習1の解答例
 
 **1．5年間のデータによる推定**
 
@@ -674,7 +674,7 @@ plt.show()
 
 ````
 
-````{visible-answer} 課題1の解答例
+````{hidden-answer} 課題1の解答例
 
 **1．総人口の比較図**
 
@@ -722,7 +722,7 @@ plt.show()
 
 ````
 
-````{visible-answer} 課題2の解答例
+````{hidden-answer} 課題2の解答例
 
 **1．対策とその理由**
 
