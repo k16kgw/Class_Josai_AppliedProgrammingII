@@ -10,6 +10,9 @@ project:
   edit_url: null
   source_url: null
   downloads: []
+  # 第13回の公開時に除外指定を外し，目次への掲載を戻す．
+  exclude:
+    - contents/13_report.md
   plugins:
     - plugins/answer-toggle.mjs
   bibliography:
@@ -30,7 +33,7 @@ project:
     - file: contents/10_lotka_volterra.md
     - file: contents/11_sir_model.md
     - file: contents/12_project.md
-    - file: contents/13_report.md
+    # - file: contents/13_report.md
     - file: contents/A_data_preprocessing.md
       # title: 補助教材A：データの取得と前処理
     - file: contents/B_related_models.md
